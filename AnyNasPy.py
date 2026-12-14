@@ -1,241 +1,36 @@
+
 #!/usr/bin/env python3
 """AnyNasPy - Universal NAS Management Tool
-    GUI-Anwendung zur Verwaltung eines Synology NAS-Servers
+    GUI-Anwendung zur Verwaltung eines NAS-Servers (herstellerunabhängig)
     Funktionen: Wake-on-LAN, Zeitgesteuertes Herunterfahren, Volume-Management, Caffeinate für den Mac
 
-Version 2.3.0
-    Universelle NAS-Unterstützung: AnyNasPy v2.3.0 unterstützt jetzt 13 NAS-Hersteller (Synology, QNAP, TrueNAS, Unraid, OpenMediaVault, Asustor, Western Digital, Buffalo, Thecus, generisches Linux, macOS Server, Windows Server). Shutdown-Befehle werden hersteller-spezifisch gewählt, mit automatischer Fallback-Kette — falls der erste Befehl nicht funktioniert, werden weitere probiert.
+    Version 2.4.0 — PySide6-Edition
+    ================================
+    Umstellung von PyQt5 auf PySide6, um eine MIT-Lizenz zu ermöglichen.
+    PySide6 steht unter der LGPLv3, die mit der MIT-Lizenz kompatibel ist
+    (dynamisches Linking, wie bei Python-Apps üblich).
 
-    Robusterer Volume-Auswurf: diskutil unmount (sanft) → diskutil unmount force → umount -f in drei Stufen. System-Volumes wie home werden automatisch erkannt und nicht-blockierend behandelt (macOS remountet sie ohnehin).
+    Alle Änderungen gegenüber v2.3.0:
+      - PyQt5 → PySide6 (LGPL, MIT-kompatibel)
+      - Qt5-Enums → Qt6-Enums (Qt.AlignmentFlag.* usw.)
+      - pyqtSignal/pyqtSlot → Signal/Slot
+      - QMetaObject.invokeMethod + Q_ARG → saubere Qt-Signale
+      - exec_() → exec()
+      - QDesktopWidget entfernt (bereits in v2.3.0 durch QScreen ersetzt)
+      - Diverse Bugfixes (siehe "# FIX:"-Kommentare)
 
-Version 2.2.0
-    ## 🆕 Neue Funktionen
+    Kompatibilität:
+      - macOS 11 (Big Sur) oder neuer
+      - Python 3.8+
+      - PySide6 (>= 6.5)
 
-    ### ⏰ Zeitgesteuertes Herunterfahren
-    - **Neuer Button** „🕐 Zeitgesteuert herunterfahren" im Hauptfenster
-    - **Dialog** mit:
-    - **Ziel-Auswahl:** Mac + NAS / Nur NAS / Nur Mac / Nichts herunterfahren (Coffee-Modus)
-    - **Wartezeit:** frei wählbar von 1 Minute bis 720 Stunden (30 Tage)
-    - **caffeinate-Optionen:** Auswahl zwischen 6 Varianten, inkl. Lern-Fact zur Verwendung im Terminal
-    - **Countdown** wird im Status-Label angezeigt (gold hervorgehoben)
-    - **Countdown abbrechen** per erneutem Klick auf den Button
-    - **Stündliche Sprachausgabe** der verbleibenden Zeit
-
-    ### ☕ Coffee-Modus (System wach halten)
-    - **Neues Ziel** „Nichts herunterfahren" – der Mac bleibt wach, z. B. für Backup-Skripte
-    - **caffeinate-Integration** mit verständlichen Beschreibungen pro Option
-    - **Automatische Endzeit-Berechnung** und Vorschau im Dialog
-
-    ### ⏸ Echte Pause für den Auto-Timer
-    - **Pause-Button** (⏸) hält den Auto-Timer **wirklich an** – Zähler wird gemerkt
-    - **Fortsetzen** (▶) startet an der pausierten Sekunde – nicht bei 0
-    - **Status-Anzeige** mit verbleibender Zeit
-
-    ### 🔐 Mac-Shutdown ohne Terminal-Setup
-    - **Zwei-Wege-Authentifizierung:**
-    1. **NOPASSWD-sudoers-Regel** (für Power-User)
-    2. **macOS-Schlüsselbund** (Keychain) – für alle anderen
-    - **Erstmalige Einrichtung** direkt beim App-Start, ohne Terminal
-    - **Passwort-zurücksetzen-Button** in den Einstellungen
-    - **Admin-Passwort verlässt nie das System** (im verschlüsselten Keychain)
-
-    ### 🌍 Mehrsprachige Sprachausgabe
-    - **17 Sprachen** werden jetzt mit den passenden **Stimmen** vorgelesen
-    - **Zahlen werden in der Landessprache** ausgesprochen
-    - **Emojis** werden automatisch aus der Sprachausgabe entfernt
-    - **Checkbox „Sprachausgabe aktiviert"** in den Einstellungen – App kann stumm betrieben werden
-
-    ---
-
-    ## 🛡️ Sicherheit & Stabilität
-
-    ### Neuer Schutz vor versehentlichem Herunterfahren
-    - **Bei laufendem Shutdown-Timer oder Coffee-Timer** wird bei manuellen Shutdown-Aktionen nachgefragt
-    - **Klarer Hinweis** mit verbleibender Zeit und geplantem Ziel
-    - **Kein versehentliches Zerstören** eines laufenden Auftrags mehr
-
-    ### Verbesserte Auswurf-Logik
-    - **`home` / `homes`** (Synology-System-Volumes) werden jetzt toleriert, wenn sie sich nicht auswerfen lassen
-    - **Sanfterer Auswurf** – erst `diskutil unmount` (ohne force), dann `force`, dann `umount -f`
-    - **Zwei-Stufen-Endkontrolle** – SMB braucht manchmal länger, um Verbindungen zu schließen
-    - **Eject-Warnung** nur bei echten Problemen mit normalen Volumes
-
-    ### Robusterer Exception-Handler
-    - **Stacktrace** wird jetzt immer im Terminal ausgegeben
-    - **Fallback auf Crash-Datei**, falls der Logger nicht verfügbar ist
-    - **`atexit`-Handler** für saubere Logs beim Beenden
-
-    ### SIGTERM-Handler
-    - **caffeinate** wird sauber beendet, wenn macOS die App herunterfährt
-    - **Laufende Timer** werden gestoppt, keine Zombie-Prozesse mehr
-
-    ---
-
-    ## 🎨 Verbesserungen an der Oberfläche
-
-    ### Hauptfenster
-    - **Fensterhöhe** dynamisch an Bildschirm angepasst (max. 90 % der Bildschirmhöhe)
-    - **Status-Label** zweizeilig mit Umbruch für längere Meldungen
-    - **Einheitliche Schriftgröße** (14 px) für alle Aktionsbuttons
-    - **Bessere Sichtbarkeit** durch konsistente Farbgebung
-
-    ### Dialog „Zeitgesteuertes Herunterfahren"
-    - **Scrollbereich** für kleine Bildschirme – nichts wird abgeschnitten
-    - **Fixierte Buttons** (Abbrechen/Speichern) – immer sichtbar
-    - **Große Icons** für Ziel (🎯), Zeit (🕐) und caffeinate (☕)
-    - **Vorschau-Kasten** mit Wochentag-Hinweis (heute / morgen / in X Tagen)
-    - **Lern-Fact** zur caffeinate-Nutzung im Terminal
-
-    ### Einstellungen
-    - **Neue Sektion** „Sprachausgabe aktiviert" mit Checkbox
-    - **Neue Sektion** „Gespeichertes Passwort löschen" mit Reset-Button
-    - **Konsistente Reihenfolge** aller Bereiche
-
-    ### Info-Dialog
-    - **Icons** für Version, Copyright, Lizenz und Drittanbieter
-    - **Automatische Update-Prüfung** jetzt max. 1× pro 24 Stunden (statt bei jedem Start)
-
-    ---
-
-    ## 🌐 Übersetzungen
-
-    - **17 Sprachen** vollständig gepflegt:
-    - 🇩🇪 Deutsch, 🇬🇧 English, 🇸🇦 العربية, 🇨🇿 Čeština, 🇬🇷 Ελληνικά,
-    - 🇪🇸 Español, 🇫🇷 Français, 🇮🇹 Italiano, 🇳🇱 Nederlands, 🇳🇴 Norsk,
-    - 🇵🇱 Polski, 🇵🇹 Português, 🇷🇺 Русский, 🇫🇮 Suomi, 🇸🇪 Svenska,
-    - 🇹🇷 Türkçe, 🇻🇳 Tiếng Việt
-    - **Alle MessageBoxen** mit übersetzten Ja/Nein-Buttons
-    - **Fallback auf Englisch** funktioniert jetzt auch bei einzelnen fehlenden Keys
-    - **Tooltips** werden bei Sprachwechsel korrekt aktualisiert
-
-    ---
-
-    ## 🔧 Interne Verbesserungen
-
-    - **DRY-Refactor** der NOPASSWD-Prüfung in eine zentrale Methode
-    - **`_start_auto_timer_safe()`** – zentraler, geschützter Auto-Timer-Start
-    - **Konsolidierte `closeEvent`**-Methoden in allen Dialogen
-    - **Vereinheitlichte `say_message()`** mit Wait-Modus für saubere Ansagen
-    - **Log-Rotation** jetzt zusätzlich größenbasiert
-    - **Update-Check-Zeitstempel** in `~/Library/Application Support/AnyNasPy/last_update_check.txt`
-
-    ---
-
-    ## 🐛 Behobene Fehler
-
-    - **Auto-Timer** feuerte während eines aktiven Zeitgebers (Kollision zweier Timer)
-    - **Falsche Meldung** „Shutdown-Timer läuft" wurde für Coffee-Timer angezeigt
-    - **Falsche Sprachausgabe** „Mac und NAS werden heruntergefahren", obwohl Coffee-Timer aktiv war
-    - **Doppelter Code** in `handleChoice("mac_only")`, `nas_only` und `cancel`
-    - **Fehlendes `return`** in `handleChoice("cancel")` nach „Nein"-Klick
-    - **Pause-Button** zeigte „Play" an, funktionierte aber nicht (jetzt echte Pause)
-    - **Zentrale Sprachausgabe** wurde bei zu schneller Folge unterdrückt (jetzt nur bei identischen Nachrichten)
-    - **Eject-Warnung** kam fälschlich bei `home`/`homes`
-    - **Startup-Dialog** akzeptierte Yes/No statt lokalisierter Buttons
-    - **Zielwert-Mismatch** `"nothing"` vs. `"coffee"` im Code behoben
-
-    ---
-
-    ## ⚠️ Wichtige Hinweise
-
-    ### Für Nutzer mit vorheriger NOPASSWD-Regel
-    - Die Regel bleibt gültig, keine Änderung nötig.
-
-    ### Für neue Nutzer
-    - Beim ersten Start kann ein **Admin-Passwort** eingerichtet werden
-    - Das Passwort wird **sicher im macOS-Schlüsselbund** gespeichert
-    - **Kein Terminal-Setup** erforderlich
-
-    ### Für Nutzer mit Sprachausgabe
-    - Die Sprachausgabe kann in den **Einstellungen** deaktiviert werden
-    - Stimmen werden **automatisch** basierend auf der aktuellen Sprache gewählt
-    - Fehlende Stimmen können in **Systemeinstellungen → Bedienungshilfen → Gesprochene Inhalte** installiert werden
-
-    ---
-
-    ## 📦 Installation
-
-    **Voraussetzungen:**
-    - macOS 11 (Big Sur) oder neuer
-    - Python 3.8+
-    - PyQt5
-    - Bei Erstinstallation: SSH-Key-Zugang zum NAS einrichten
-
-    **Update von einer früheren Version:**
-    - Einfach `Synaspy_07.py` ersetzen
-    - Einstellungen und Profile bleiben erhalten
-
-Version 2.1.0
-    ERWEITERT: Mehrere Server-Profile verwalten
-    · Server-Profile für mehrere NAS-Server
-    · Schnelles Umschalten zwischen Profilen
-    · Profil-Dropdown in der Hauptoberfläche
-    · Profilverwaltung im Einstellungsdialog
-    · Unbegrenzte Anzahl von Servern möglich (praktisch 10-20)
-    · Volle Rückwärtskompatibilität
-    · 17 Sprachen: Full UI translation (Deutsch, English, Español, Français, Ελληνικά, Italiano, Nederlands, Norsk, Polski, Português, Русский, Suomi, Svenska, Türkçe, Tiếng Việt, Čeština, العربية).
-
-    Einstellungsdialog: Zugriff über Zahnrad-Button oder Cmd+E
-    · NAS-Benutzername, DNS, IP, MAC
-    · SSH-Key Pfad (SSH-Key Hilfe mit Erklärung, was zu tun ist)
-    · Volume-Liste (mit Haupt-Volume an oberster Stelle)
-    · Auto-Shutdown/Start Verzögerung
-    · WOL und SMB Wartezeiten
-    · Mount-Wiederholungen
-    · Zeiteinstellungen: Alle Timeouts und Verzögerungen
-    · Pfad zur Statusdatei
-    · Server-Profile verwalten (neu)
-    · Sprachauswahl (neu im Config Dialog)
-
-    Speichert die Konfiguration in zwei Formaten:
-    1. QSettings: Für plattformübergreifende Kompatibilität
-    2. JSON-Datei (~/Library/Application Support/AnyNasPy/config.json): Für einfache manuelle Bearbeitung. (Die JSON-Datei hat Vorrang vor QSettings, falls beide vorhanden sind.)
-    3. Server-Profile: (~/Library/Application Support/AnyNasPy/server_profiles.json) (neu)
-
-    Kompatibilität
-    · Funktioniert auf Intel und Apple Silicon Macs
-"""
-
-"""LICENSES
-    MIT License
+    Installation der Abhängigkeit:
+      pip install PySide6
 
     Copyright (c) 2026 BinhDiez
-
-    Permission is hereby granted, free of charge, to any person obtaining a copy
-    of this software and associated documentation files (the "Software"), to deal
-    in the Software without restriction, including without limitation the rights
-    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-    copies of the Software, and to permit persons to whom the Software is
-    furnished to do so, subject to the following conditions:
-
-    The above copyright notice and this permission notice shall be included in all
-    copies or substantial portions of the Software.
-
-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-    SOFTWARE.
-
-    ---
-
-    This software uses PyQt5, which is Copyright (c) Riverbank Computing Limited.
-
-    PyQt5 is free software: you can redistribute it and/or modify it under the
-    terms of the GNU General Public License as published by the Free Software
-    Foundation, either version 3 of the License, or (at your option) any later
-    version.
-
-    PyQt5 is distributed in the hope that it will be useful, but WITHOUT ANY
-    WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-    FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
-    details.
-
-    You should have received a copy of the GNU General Public License along with
-    PyQt5. If not, see <http://www.gnu.org/licenses/>.
+    SPDX-License-Identifier: MIT
 """
+
 import atexit
 import getpass
 import json
@@ -257,22 +52,25 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 
-from PyQt5.QtCore import (
-    Q_ARG,
-    QMetaObject,
+from PySide6.QtCore import (
     QSettings,
     Qt,
     QTimer,
-    pyqtSlot,
+    Signal,
+    Slot,
     QUrl,
 )
-from PyQt5.QtGui import QIcon, QPixmap, QDesktopServices
-from PyQt5.QtWidgets import (
+from PySide6.QtGui import (
     QAction,
+    QIcon,
+    QPixmap,
+    QDesktopServices,
+)
+from PySide6.QtWidgets import (
+    QAbstractItemView,
     QApplication,
     QCheckBox,
     QComboBox,
-    QDesktopWidget,
     QDialog,
     QFileDialog,
     QFrame,
@@ -299,6 +97,7 @@ from PyQt5.QtWidgets import (
     QInputDialog,
 )
 
+
 # =======================================
 # MACOS KEYCHAIN HELPER
 # =======================================
@@ -313,19 +112,13 @@ class MacKeychainHelper:
     standardmäßig vorhanden ist.
     """
 
-    # Eindeutiger Service-Name im Keychain
     SERVICE_NAME = "AnyNasPy-AdminPassword"
     ACCOUNT_NAME = "anynaspy-admin"
 
     @classmethod
     def store_password(cls, password: str) -> bool:
-        """
-        Speichert das Passwort im macOS-Schlüsselbund.
-        Überschreibt einen vorhandenen Eintrag.
-        """
+        """Speichert das Passwort im macOS-Schlüsselbund."""
         try:
-            # -U = update existing entry
-            # -w = password (wird im Klartext übergeben, aber nur lokal, kein Log)
             cmd = [
                 "security", "add-generic-password",
                 "-s", cls.SERVICE_NAME,
@@ -338,24 +131,20 @@ class MacKeychainHelper:
                 capture_output=True,
                 text=True,
                 timeout=10,
-                # Wichtig: Kein stdout/stderr in Logs schreiben!
             )
             return result.returncode == 0
         except Exception:
             return False
 
     @classmethod
-    def get_password(cls) -> str:
-        """
-        Liest das Passwort aus dem macOS-Schlüsselbund.
-        Gibt None zurück wenn nicht vorhanden.
-        """
+    def get_password(cls) -> Optional[str]:
+        """Liest das Passwort aus dem macOS-Schlüsselbund."""
         try:
             cmd = [
                 "security", "find-generic-password",
                 "-s", cls.SERVICE_NAME,
                 "-a", cls.ACCOUNT_NAME,
-                "-w",   # nur das Passwort ausgeben
+                "-w",
             ]
             result = subprocess.run(
                 cmd,
@@ -384,8 +173,6 @@ class MacKeychainHelper:
                 text=True,
                 timeout=10,
             )
-            # returncode 0 = erfolgreich gelöscht
-            # returncode 44 = Eintrag existierte nicht → auch ok
             return result.returncode in (0, 44)
         except Exception:
             return False
@@ -404,12 +191,11 @@ class MacKeychainHelper:
 class LanguageManager:
     """Verwaltet die Mehrsprachigkeit der Anwendung."""
 
-    # Verfügbare Sprachen mit Flaggen
     LANGUAGES = {
-        "ar": "🇸🇦 العربية",  # Arabisch
-        "cs": "🇨🇿 Čeština",  # Tschechisch
+        "ar": "🇸🇦 العربية",
+        "cs": "🇨🇿 Čeština",
         "de": "🇩🇪 Deutsch",
-        "el": "🇬🇷 Ελληνικά",  # Griechisch
+        "el": "🇬🇷 Ελληνικά",
         "en": "🇬🇧 English",
         "es": "🇪🇸 Español",
         "fr": "🇫🇷 Français",
@@ -418,8 +204,8 @@ class LanguageManager:
         "no": "🇳🇴 Norsk",
         "pl": "🇵🇱 Polski",
         "pt": "🇵🇹 Português",
-        "ru": "🇷🇺 Русский",  # Russisch
-        "fi": "🇫🇮 Suomi",  # Finnisch
+        "ru": "🇷🇺 Русский",
+        "fi": "🇫🇮 Suomi",
         "sv": "🇸🇪 Svenska",
         "tr": "🇹🇷 Türkçe",
         "vi": "🇻🇳 Tiếng Việt",
@@ -11722,13 +11508,11 @@ class LanguageManager:
     def tr(self, key):
         """Gibt die Übersetzung für einen Schlüssel zurück."""
         translations = self.TRANSLATIONS.get(self.current_language)
-        # Fallback auf Englisch, wenn die Sprache nicht in TRANSLATIONS definiert ist
         if translations is None:
             translations = self.TRANSLATIONS.get("en", {})
         return translations.get(key, key)
 
     def get_language_name(self, lang_code):
-        """Gibt den angezeigten Namen (inkl. Flagge) zurück."""
         return self.LANGUAGES.get(lang_code, lang_code)
 
 
@@ -11740,13 +11524,14 @@ def tr(key):
     """Globale Übersetzungsfunktion."""
     return LANG.tr(key)
 
+
 # =======================================
 # LOGGING KLASSE (TXT-Dateien)
 # =======================================
 
 
 class AppLogger:
-    """Logging-Klasse mit TXT-Dateien und Rotation (max 5 Dateien)"""
+    """Logging-Klasse mit TXT-Dateien und Rotation (max 10 Dateien)."""
     MAX_LOG_SIZE_BYTES = 5 * 1024 * 1024   # 5 MB
 
     def __init__(self, log_dir=None):
@@ -11756,41 +11541,32 @@ class AppLogger:
         self.log_dir = Path(log_dir)
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self.max_files = 10
-        self.current_log_file = None
-        self.log_buffer = []
-        self.buffer_size = 10  # Nach 10 Einträgen wird geschrieben
+        self.current_log_file: Optional[Path] = None
+        self.log_buffer: List[str] = []
+        self.buffer_size = 10
 
-        # Sicherstellen, dass der Buffer auch bei unerwartetem Ende geschrieben wird
         atexit.register(self._finalize)
-
-        # Alte Logs aufräumen
         self.cleanup_old_logs()
-
-        # Neues Log erstellen
         self.create_new_log()
 
     def cleanup_old_logs(self):
-        """Löscht die ältesten Log-Dateien, wenn mehr als max_files vorhanden"""
+        """Löscht die ältesten Log-Dateien, wenn mehr als max_files vorhanden."""
         try:
             log_files = sorted(
                 self.log_dir.glob("AnyNasPy_*.txt"), key=lambda x: x.stat().st_mtime
             )
-
-            # Älteste löschen wenn mehr als max_files
             while len(log_files) >= self.max_files:
                 oldest = log_files.pop(0)
                 oldest.unlink()
                 print(f"  Alte Log-Datei gelöscht: {oldest.name}")
-
         except Exception as e:
             print(f"Fehler beim Aufräumen der Logs: {e}")
 
     def create_new_log(self):
-        """Erstellt eine neue Log-Datei mit Zeitstempel"""
+        """Erstellt eine neue Log-Datei mit Zeitstempel."""
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.current_log_file = self.log_dir / f"AnyNasPy_{timestamp}.txt"
 
-        # Header schreiben
         with open(self.current_log_file, "w", encoding="utf-8") as f:
             f.write("=" * 80 + "\n")
             f.write(f"AnyNasPy Log - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
@@ -11801,7 +11577,6 @@ class AppLogger:
             f.write(f"Prozess-ID: {os.getpid()}\n")
             f.write("-" * 80 + "\n\n")
 
-        # Log-Start schreiben
         self.log("=== ANYNASPY GESTARTET ===", "START")
 
     def _rotate_if_too_big(self):
@@ -11811,15 +11586,12 @@ class AppLogger:
                 self.create_new_log()
 
     def _write_buffer(self):
-        """Schreibt den Buffer in die Log-Datei"""
+        """Schreibt den Buffer in die Log-Datei."""
         if not self.log_buffer:
             return
-
-        # Prüfen ob die Log-Datei definiert ist
         if self.current_log_file is None:
             print("Fehler: current_log_file ist nicht definiert")
             return
-
         try:
             with open(self.current_log_file, "a", encoding="utf-8") as f:
                 for entry in self.log_buffer:
@@ -11830,57 +11602,39 @@ class AppLogger:
             print(f"Fehler beim Schreiben ins Log: {e}")
 
     def log(self, message, level="INFO"):
-        """Schreibt eine Nachricht ins Log"""
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         log_entry = f"[{timestamp}] [{level}] {message}\n"
-
-        # In Buffer speichern
         self.log_buffer.append(log_entry)
-
-        # Wenn Buffer voll, schreiben
         if len(self.log_buffer) >= self.buffer_size:
             self._write_buffer()
 
     def log_action(self, action, details=""):
-        """Loggt eine Aktion mit Details"""
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         log_entry = f"[{timestamp}] [ACTION] {action}"
         if details:
             log_entry += f" - {details}"
         log_entry += "\n"
-
         self.log_buffer.append(log_entry)
         if len(self.log_buffer) >= self.buffer_size:
             self._write_buffer()
 
     def log_error(self, error, details="", exception=None):
-        """Loggt einen Fehler mit Stacktrace"""
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         log_entry = f"[{timestamp}] [ERROR] {error}"
         if details:
             log_entry += f" - {details}"
         log_entry += "\n"
-
-        # Wenn Exception übergeben, Stacktrace hinzufügen
         if exception:
             log_entry += f"[{timestamp}] [TRACE] {traceback.format_exc()}\n"
-
         self.log_buffer.append(log_entry)
         if len(self.log_buffer) >= self.buffer_size:
             self._write_buffer()
 
     def log_crash(self, exception):
-        """Loggt einen Absturz mit vollständigem Stacktrace"""
-        # Prüfen ob die Log-Datei definiert ist
         if self.current_log_file is None:
-            print(
-                "Fehler: current_log_file ist nicht definiert, Crash-Log kann nicht geschrieben werden"
-            )
-            # Fallback: Zumindest auf der Konsole ausgeben
             print(f"CRASH: {exception}")
             traceback.print_exc()
             return
-
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         log_entry = f"""
     {'='*80}
@@ -11894,12 +11648,10 @@ class AppLogger:
     {'='*80}
     """
         try:
-            # Direkt schreiben, nicht über Buffer
             with open(self.current_log_file, "a", encoding="utf-8") as f:
                 f.write(log_entry)
         except Exception as e:
             print(f"Fehler beim Schreiben des Crash-Logs: {e}")
-            # Im Fehlerfall trotzdem Stacktrace ausgeben
             traceback.print_exc()
 
     def log_config(self, config_dict):
@@ -11908,18 +11660,15 @@ class AppLogger:
             log_entry = "--- CONFIGURATION ---\n"
             for key, value in config_dict.items():
                 if key in ["nas_user", "nas_ip", "nas_mac", "ssh_key_path", "nas_dns"]:
-                    # Sensible Daten kürzen
                     if isinstance(value, str) and len(value) > 10:
                         value = value[:8] + "..."
                 if isinstance(value, list):
                     if value and isinstance(value[0], dict):
-                        # Liste von Dictionaries (volume_list_with_state)
                         names = [v.get("name", "") for v in value[:3]]
                         if len(value) > 3:
                             names.append("...")
                         log_entry += f"  {key}: [{', '.join(names)}]\n"
                     else:
-                        # Liste von Strings
                         if len(value) > 3:
                             log_entry += f"  {key}: [{', '.join(value[:3])} ...]\n"
                         else:
@@ -11933,7 +11682,6 @@ class AppLogger:
             self.log_error("Fehler beim Loggen der Konfiguration", str(e), e)
 
     def log_system_info(self):
-        """Loggt Systeminformationen"""
         info = f"""
         System-Informationen:
         Betriebssystem: {platform.system()} {platform.release()} ({platform.version()})
@@ -11950,17 +11698,14 @@ class AppLogger:
         self.log(info, "SYSTEM")
 
     def flush(self):
-        """Schreibt alle gepufferten Log-Einträge"""
         self._write_buffer()
 
     def _finalize(self):
-        """Wird beim Programmende automatisch aufgerufen (atexit)."""
         try:
             self.flush()
             self.log("=== ANYNASPY BEENDET (atexit) ===", "STOP")
             self.flush()
         except Exception:
-            # Niemals beim Beenden crashen
             pass
 
 
@@ -11971,15 +11716,12 @@ class AppLogger:
 
 def global_exception_handler(exc_type, exc_value, exc_traceback):
     """Globaler Exception-Handler für nicht abgefangene Exceptions."""
-    # KeyboardInterrupt nicht abfangen – Python-Standard beibehalten
     if issubclass(exc_type, KeyboardInterrupt):
         sys.__excepthook__(exc_type, exc_value, exc_traceback)
         return
 
     logged = False
-
     try:
-        # Versuche Logger über laufende Frames zu finden
         logger = None
         try:
             for frame in sys._current_frames().values():
@@ -11991,7 +11733,6 @@ def global_exception_handler(exc_type, exc_value, exc_traceback):
         except Exception:
             logger = None
 
-        # Versuch 1: Logger schreiben
         if logger is not None:
             try:
                 logger.log_crash(exc_value)
@@ -12000,7 +11741,6 @@ def global_exception_handler(exc_type, exc_value, exc_traceback):
             except Exception:
                 logged = False
 
-        # Versuch 2: Direkt in eine Crash-Datei schreiben
         if not logged:
             try:
                 crash_log = (
@@ -12010,9 +11750,7 @@ def global_exception_handler(exc_type, exc_value, exc_traceback):
                 crash_log.parent.mkdir(parents=True, exist_ok=True)
                 with open(crash_log, "a", encoding="utf-8") as f:
                     f.write(f"\n{'='*80}\n")
-                    f.write(
-                        f"CRASH - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
-                    )
+                    f.write(f"CRASH - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
                     f.write(f"Fehler: {exc_value}\n")
                     f.write(f"Typ: {exc_type.__name__}\n")
                     f.write(f"Stacktrace:\n{traceback.format_exc()}\n")
@@ -12021,24 +11759,18 @@ def global_exception_handler(exc_type, exc_value, exc_traceback):
             except Exception:
                 logged = False
     except Exception:
-        # Wenn schon der Handler selbst crasht – niemals aufgeben
         logged = False
     finally:
-        # ⬇️ WICHTIG: Immer den Stacktrace auf stderr ausgeben,
-        #    damit Fehler im Terminal sichtbar sind – auch wenn das Log
-        #    nicht geschrieben werden konnte.
         try:
             traceback.print_exception(exc_type, exc_value, exc_traceback)
         except Exception:
-            # Letzte Rettung
             print(f"FATAL: {exc_type.__name__}: {exc_value}")
 
-    # Standard-Exception-Handler aufrufen (gibt bei Bedarf weiteren Kontext aus)
     sys.__excepthook__(exc_type, exc_value, exc_traceback)
 
 
-# Exception-Handler setzen
 sys.excepthook = global_exception_handler
+
 
 # =======================================
 # NAS-HERSTELLER-DEFINITIONEN
@@ -12048,19 +11780,8 @@ sys.excepthook = global_exception_handler
 class NasVendor:
     """
     Zentrale Definition aller unterstützten NAS-Hersteller.
-
-    Jeder Hersteller hat:
-      - `key`              : Eindeutiger interner Schlüssel (lowercase)
-      - `display_name`     : Anzeigename (übersetzt in TRANSLATIONS)
-      - `shutdown_commands`: Liste der Shutdown-Befehle (in Reihenfolge)
-      - `volume_paths`     : SSH-Pfade zu den Freigaben (für Detection)
-      - `os_patterns`      : Textmuster in /etc/os-release oder uname
-      - `notes`            : Hinweise für den User
     """
 
-    # ═══════════════════════════════════════════════════════════════
-    # Alle bekannten Hersteller mit ihren spezifischen Befehlen
-    # ═══════════════════════════════════════════════════════════════
     VENDORS = {
         "synology": {
             "key": "synology",
@@ -12205,22 +11926,15 @@ class NasVendor:
     }
 
     @classmethod
-    def get_vendor(cls, key: str) -> dict:
-        """Gibt die Definition eines Herstellers zurück (oder None)."""
+    def get_vendor(cls, key: str) -> Optional[dict]:
         return cls.VENDORS.get(key.lower())
 
     @classmethod
     def get_all_keys(cls) -> list:
-        """Gibt alle Hersteller-Keys zurück."""
         return list(cls.VENDORS.keys())
 
     @classmethod
-    def detect_vendor_from_os_info(cls, os_info_text: str) -> str:
-        """
-        Erkennt den Hersteller anhand des Texts (z.B. aus /etc/os-release).
-
-        Rückgabe: Hersteller-Key oder None.
-        """
+    def detect_vendor_from_os_info(cls, os_info_text: str) -> Optional[str]:
         if not os_info_text:
             return None
         text_lower = os_info_text.lower()
@@ -12239,7 +11953,6 @@ class NasVendor:
 class ServerProfile:
     """Einzelnes Server-Profil mit allen NAS-spezifischen Einstellungen."""
 
-    # Standardwerte für ein Profil
     DEFAULTS = {
         "name": "NAS-Server",
         "nas_user": "nasuser",
@@ -12249,9 +11962,9 @@ class ServerProfile:
         "ssh_key_path": "~/.ssh/id_rsa",
         "nas_vendor": "synology",
         "custom_shutdown_command": "sudo shutdown -h now",
-        "volume_list": [],   # ⬅️ LEER — User trägt seine Volumes selbst ein
+        "volume_list": [],
         "auto_shutdown_delay": 120,
-        "auto_shutdown_target": "both",   # ⬅️ NEU: "both" oder "nas_only"
+        "auto_shutdown_target": "both",
         "auto_start_delay": 120,
         "wol_wait_time": 180,
         "smb_wait_time": 30,
@@ -12270,18 +11983,17 @@ class ServerProfile:
         self.ssh_key_path = "~/.ssh/id_rsa"
         self.nas_vendor = "synology"
         self.custom_shutdown_command = "sudo shutdown -h now"
-        self.volume_list = []   # ⬅️ LEER
-        # volume_list_with_state aus volume_list generieren
+        self.volume_list = []
         self.volume_list_with_state = [
             {"name": v, "checked": True} for v in self.volume_list
         ]
         self.auto_shutdown_delay = 120
-        self.auto_shutdown_target = "both"   # ⬅️ NEU
+        self.auto_shutdown_target = "both"
         self.auto_start_delay = 120
         self.wol_wait_time = 180
         self.smb_wait_time = 30
         self.mount_retries = 3
-        self.shutdown_mac_delay = 5  # Sekunden zwischen NAS- und Mac-Shutdown
+        self.shutdown_mac_delay = 5
         self.enabled = True
 
     def to_dict(self) -> Dict[str, Any]:
@@ -12296,9 +12008,9 @@ class ServerProfile:
             "nas_vendor": self.nas_vendor,
             "custom_shutdown_command": self.custom_shutdown_command,
             "volume_list": self.volume_list,
-            "volume_list_with_state": self.volume_list_with_state,  # NEU
+            "volume_list_with_state": self.volume_list_with_state,
             "auto_shutdown_delay": self.auto_shutdown_delay,
-            "auto_shutdown_target": self.auto_shutdown_target,   # ⬅️ NEU
+            "auto_shutdown_target": self.auto_shutdown_target,
             "auto_start_delay": self.auto_start_delay,
             "wol_wait_time": self.wol_wait_time,
             "smb_wait_time": self.smb_wait_time,
@@ -12344,10 +12056,9 @@ class ServerProfile:
             "ssh_key_path": self.ssh_key_path,
             "nas_vendor": self.nas_vendor,
             "custom_shutdown_command": self.custom_shutdown_command,
-            # "volume_list": self.volume_list,
-            "volume_list_with_state": self.volume_list_with_state,  # WICHTIG
+            "volume_list_with_state": self.volume_list_with_state,
             "auto_shutdown_delay": self.auto_shutdown_delay,
-            "auto_shutdown_target": self.auto_shutdown_target,   # ⬅️ NEU
+            "auto_shutdown_target": self.auto_shutdown_target,
             "auto_start_delay": self.auto_start_delay,
             "wol_wait_time": self.wol_wait_time,
             "smb_wait_time": self.smb_wait_time,
@@ -12368,17 +12079,14 @@ class ServerProfileManager:
         self.load_profiles()
 
     def add_listener(self, callback):
-        """Fügt einen Listener für Profiländerungen hinzu."""
         if callback not in self._listeners:
             self._listeners.append(callback)
 
     def remove_listener(self, callback):
-        """Entfernt einen Listener."""
         if callback in self._listeners:
             self._listeners.remove(callback)
 
     def notify_listeners(self):
-        """Benachrichtigt alle Listener über Änderungen."""
         for callback in self._listeners:
             try:
                 callback()
@@ -12386,7 +12094,6 @@ class ServerProfileManager:
                 print(f"Fehler beim Benachrichtigen des Profil-Listeners: {e}")
 
     def load_profiles(self):
-        """Lädt die Profile aus der JSON-Datei."""
         if not self.profiles_file.exists():
             self._create_default_profile()
             return
@@ -12405,7 +12112,6 @@ class ServerProfileManager:
 
             self.active_profile_id = data.get("active_profile_id")
 
-            # Doppelte Namen korrigieren
             name_counts = {}
             for p in self.profiles:
                 name_counts[p.name] = name_counts.get(p.name, 0) + 1
@@ -12444,14 +12150,12 @@ class ServerProfileManager:
             self._create_default_profile()
 
     def save_profiles(self):
-        """Speichert die Profile in der JSON-Datei."""
         try:
             self.config_dir.mkdir(parents=True, exist_ok=True)
             data = {
                 "profiles": [p.to_dict() for p in self.profiles],
                 "active_profile_id": self.active_profile_id,
             }
-            # Atomares Schreiben
             temp_file = self.profiles_file.with_suffix(".tmp")
             with open(temp_file, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2, ensure_ascii=False)
@@ -12461,7 +12165,6 @@ class ServerProfileManager:
             print(f"Fehler beim Speichern der Profile: {e}")
 
     def _create_default_profile(self):
-        """Erstellt ein Standard-Profil mit eindeutigem Namen."""
         profile = ServerProfile()
         profile.name = "NAS-Server"
         counter = 1
@@ -12473,41 +12176,35 @@ class ServerProfileManager:
         self.save_profiles()
 
     def get_profile(self, profile_id: str) -> Optional[ServerProfile]:
-        """Gibt ein Profil anhand der ID zurück."""
         for p in self.profiles:
             if p.id == profile_id:
                 return p
         return None
 
     def get_profile_by_name(self, name: str) -> Optional[ServerProfile]:
-        """Gibt ein Profil anhand des Namens zurück."""
         for p in self.profiles:
             if p.name == name:
                 return p
         return None
 
     def get_active_profile(self) -> Optional[ServerProfile]:
-        """Gibt das aktive Profil zurück."""
         if self.active_profile_id:
             profile = self.get_profile(self.active_profile_id)
             if profile:
                 return profile
             else:
-                print(
-                    f"WARNUNG: Aktive Profil-ID {self.active_profile_id} nicht gefunden!"
-                )
+                print(f"WARNUNG: Aktive Profil-ID {self.active_profile_id} nicht gefunden!")
         if self.profiles:
-            # Verwende das erste Profil als Fallback, aber setze die ID richtig
             self.active_profile_id = self.profiles[0].id
             print(
-                f"  Fallback: Aktives Profil auf '{self.profiles[0].name}' (ID: {self.active_profile_id}) gesetzt"
+                f"  Fallback: Aktives Profil auf '{self.profiles[0].name}' "
+                f"(ID: {self.active_profile_id}) gesetzt"
             )
             self.save_profiles()
             return self.profiles[0]
         return None
 
     def set_active_profile(self, profile_id: str) -> bool:
-        """Setzt ein Profil als aktiv."""
         if self.get_profile(profile_id):
             self.active_profile_id = profile_id
             self.save_profiles()
@@ -12515,7 +12212,6 @@ class ServerProfileManager:
         return False
 
     def add_profile(self, profile: ServerProfile) -> bool:
-        """Fügt ein neues Profil hinzu, wenn der Name eindeutig ist."""
         if self.get_profile_by_name(profile.name):
             return False
         self.profiles.append(profile)
@@ -12523,7 +12219,6 @@ class ServerProfileManager:
         return True
 
     def rename_profile(self, profile_id: str, new_name: str) -> bool:
-        """Benennt ein Profil um, wenn der neue Name eindeutig ist."""
         if self.get_profile_by_name(new_name):
             return False
         profile = self.get_profile(profile_id)
@@ -12536,7 +12231,6 @@ class ServerProfileManager:
     def duplicate_profile(
         self, profile_id: str, new_name: str
     ) -> Optional[ServerProfile]:
-        """Dupliziert ein Profil, wenn der neue Name eindeutig ist."""
         if self.get_profile_by_name(new_name):
             return None
         original = self.get_profile(profile_id)
@@ -12550,14 +12244,12 @@ class ServerProfileManager:
         new_profile.nas_ip = original.nas_ip
         new_profile.nas_mac = original.nas_mac
         new_profile.ssh_key_path = original.ssh_key_path
-        new_profile.nas_vendor = original.nas_vendor   # ⬅️ NEU
-        new_profile.custom_shutdown_command = (
-            original.custom_shutdown_command
-        )   # ⬅️ NEU
+        new_profile.nas_vendor = original.nas_vendor
+        new_profile.custom_shutdown_command = original.custom_shutdown_command
         new_profile.volume_list = original.volume_list.copy()
         new_profile.volume_list_with_state = original.volume_list_with_state.copy()
         new_profile.auto_shutdown_delay = original.auto_shutdown_delay
-        new_profile.auto_shutdown_target = original.auto_shutdown_target   # ⬅️ NEU
+        new_profile.auto_shutdown_target = original.auto_shutdown_target
         new_profile.auto_start_delay = original.auto_start_delay
         new_profile.wol_wait_time = original.wol_wait_time
         new_profile.smb_wait_time = original.smb_wait_time
@@ -12570,32 +12262,25 @@ class ServerProfileManager:
         return new_profile
 
     def remove_profile(self, profile_id: str) -> bool:
-        """Entfernt ein Profil."""
         if len(self.profiles) <= 1:
             return False
-
         profile = self.get_profile(profile_id)
         if not profile:
             return False
-
         self.profiles = [p for p in self.profiles if p.id != profile_id]
-
         if self.active_profile_id == profile_id:
             self.active_profile_id = self.profiles[0].id
-
         self.save_profiles()
         return True
 
     def update_profile_from_config(
         self, profile_id: str, config_dict: Dict[str, Any]
     ) -> bool:
-        """Aktualisiert ein Profil mit Werten aus einem Config-Dictionary."""
         profile = self.get_profile(profile_id)
         if not profile:
             print(f"❌ Profil mit ID {profile_id} nicht gefunden!")
             return False
 
-        # Direkte Zuweisung aller Werte (kein hasattr)
         profile.nas_user = config_dict.get("nas_user", profile.nas_user)
         profile.nas_dns = config_dict.get("nas_dns", profile.nas_dns)
         profile.nas_ip = config_dict.get("nas_ip", profile.nas_ip)
@@ -12604,7 +12289,7 @@ class ServerProfileManager:
         profile.nas_vendor = config_dict.get("nas_vendor", profile.nas_vendor)
         profile.custom_shutdown_command = config_dict.get(
             "custom_shutdown_command", profile.custom_shutdown_command
-        )   # ⬅️ NEU
+        )
         profile.volume_list = config_dict.get("volume_list", profile.volume_list)
         profile.volume_list_with_state = config_dict.get(
             "volume_list_with_state", profile.volume_list_with_state
@@ -12612,7 +12297,7 @@ class ServerProfileManager:
         profile.auto_shutdown_delay = config_dict.get(
             "auto_shutdown_delay", profile.auto_shutdown_delay
         )
-        profile.auto_shutdown_target = config_dict.get(   # ⬅️ NEU
+        profile.auto_shutdown_target = config_dict.get(
             "auto_shutdown_target", profile.auto_shutdown_target
         )
         profile.auto_start_delay = config_dict.get(
@@ -12625,27 +12310,19 @@ class ServerProfileManager:
             "shutdown_mac_delay", profile.shutdown_mac_delay
         )
 
-        print(f"✅ Profil '{profile.name}' aktualisiert:")
-        print(f"  nas_user: {profile.nas_user}")
-        print(f"  nas_ip: {profile.nas_ip}")
-        print(f"  nas_mac: {profile.nas_mac}")
-
         self.save_profiles()
         return True
 
     def get_active_config(self) -> Dict[str, Any]:
-        """Gibt die Konfiguration des aktiven Profils zurück."""
         profile = self.get_active_profile()
         if profile:
             return profile.get_config_dict()
         return {}
 
     def get_profile_names(self) -> List[str]:
-        """Gibt eine Liste aller Profilnamen zurück."""
         return [p.name for p in self.profiles]
 
     def get_profile_list(self) -> List[Dict[str, Any]]:
-        """Gibt eine Liste aller Profile als Dictionaries zurück."""
         return [
             {
                 "id": p.id,
@@ -12658,14 +12335,13 @@ class ServerProfileManager:
 
 
 # =======================================
-# KONFIGURATIONSKLASSEN
+# KONFIGURATIONSKLASSE
 # =======================================
 
 
 class Config:
-    """Zentrale Konfigurationsverwaltung mit QSettings, JSON-Datei und Server-Profilen."""
+    """Zentrale Konfigurationsverwaltung mit QSettings, JSON und Server-Profilen."""
 
-    # Standardwerte (NUR für globale Einstellungen)
     DEFAULTS = {
         "logo_file": "BinhDiez.png",
         "app_icon_file": "AnyNasPy.png",
@@ -12679,7 +12355,6 @@ class Config:
         self.config_dir = Path.home() / "Library/Application Support/AnyNasPy"
         self.config_file = self.config_dir / "anynaspy_config.json"
 
-        # ⭐ Migration von SyNasPy, falls nötig
         self._migrate_from_synaspy()
 
         self.profile_manager = ServerProfileManager()
@@ -12687,19 +12362,14 @@ class Config:
         self.load_config()
 
     def _migrate_from_synaspy(self):
-        """
-        Migriert Daten vom alten SyNasPy-Verzeichnis (falls vorhanden).
-        Wird nur einmalig ausgeführt — markiert mit einer Marker-Datei.
-        """
+        """Migriert Daten vom alten SyNasPy-Verzeichnis (falls vorhanden)."""
         try:
             old_dir = Path.home() / "Library/Application Support/SyNasPy"
             new_dir = self.config_dir
 
-            # Keine Migration nötig wenn altes Verzeichnis fehlt
             if not old_dir.exists():
                 return
 
-            # Prüfen ob schon migriert
             marker = new_dir / ".migrated_from_synaspy"
             if marker.exists():
                 print("✅ Migration bereits durchgeführt")
@@ -12707,33 +12377,27 @@ class Config:
 
             new_dir.mkdir(parents=True, exist_ok=True)
 
-            import shutil
-
-            # ─── 1. Config-Datei ───
             old_config = old_dir / "synaspy_config.json"
             new_config = new_dir / "anynaspy_config.json"
             if old_config.exists() and not new_config.exists():
                 shutil.copy2(old_config, new_config)
                 print(f"✅ Migration: {old_config.name} → {new_config.name}")
 
-            # ─── 2. Server-Profile ───
             old_profiles = old_dir / "server_profiles.json"
             new_profiles = new_dir / "server_profiles.json"
             if old_profiles.exists() and not new_profiles.exists():
                 shutil.copy2(old_profiles, new_profiles)
                 print(f"✅ Migration: {old_profiles.name} → {new_profiles.name}")
 
-            # ─── 3. Logs (optional, für historische Auswertung) ───
             old_logs = old_dir / "Logs"
             new_logs = new_dir / "Logs"
             if old_logs.exists() and not new_logs.exists():
                 try:
                     shutil.copytree(old_logs, new_logs)
-                    print(f"✅ Migration: Logs kopiert")
+                    print("✅ Migration: Logs kopiert")
                 except Exception as e:
                     print(f"⚠ Logs-Migration fehlgeschlagen: {e}")
 
-            # ─── Marker setzen ───
             marker.write_text(
                 f"Migration von SyNasPy durchgeführt: "
                 f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
@@ -12743,16 +12407,7 @@ class Config:
             print(f"✅ Migration abgeschlossen. Marker: {marker}")
 
         except Exception as e:
-            # Migration darf App-Start nicht verhindern
             print(f"⚠ Migration fehlgeschlagen (nicht kritisch): {e}")
-        self.app_name = "AnyNasPy"
-        self.org_name = "AnyNasPy"
-        self.settings = QSettings(self.org_name, self.app_name)
-        self.config_dir = Path.home() / "Library/Application Support/AnyNasPy"
-        self.config_file = self.config_dir / "anynaspy_config.json"
-        self.profile_manager = ServerProfileManager()
-        self.config = {}
-        self.load_config()
 
     def load_config(self):
         """Lädt die Konfiguration aus QSettings, JSON und Profil."""
@@ -12790,7 +12445,7 @@ class Config:
                 active_profile.volume_list_with_state
             )
             self.config["auto_shutdown_delay"] = active_profile.auto_shutdown_delay
-            self.config["auto_shutdown_target"] = active_profile.auto_shutdown_target   # ⬅️ NEU
+            self.config["auto_shutdown_target"] = active_profile.auto_shutdown_target
             self.config["auto_start_delay"] = active_profile.auto_start_delay
             self.config["wol_wait_time"] = active_profile.wol_wait_time
             self.config["smb_wait_time"] = active_profile.smb_wait_time
@@ -12848,7 +12503,7 @@ class Config:
                 "volume_list_with_state", []
             )
             active_profile.auto_shutdown_delay = self.config.get("auto_shutdown_delay", 120)
-            active_profile.auto_shutdown_target = self.config.get(   # ⬅️ NEU
+            active_profile.auto_shutdown_target = self.config.get(
                 "auto_shutdown_target", "both"
             )
             active_profile.auto_start_delay = self.config.get("auto_start_delay", 120)
@@ -12859,45 +12514,41 @@ class Config:
             self.profile_manager.save_profiles()
 
     def get(self, key, default=None):
-        """Gibt einen Konfigurationswert zurück."""
         return self.config.get(key, default)
 
     def set(self, key, value):
-        """Setzt einen Konfigurationswert."""
         self.config[key] = value
         self.save_config()
 
     def get_volumes_with_state(self):
-        """Gibt die Volume-Liste mit Zuständen zurück."""
         volume_state = self.config.get("volume_list_with_state")
         if volume_state:
             return volume_state
-        # Fallback: aus volume_list generieren
         volume_names = self.config.get(
             "volume_list", ServerProfile.DEFAULTS["volume_list"]
         )
         return [{"name": v, "checked": True} for v in volume_names]
 
     def get_volumes(self):
-        """Gibt die Liste der Volume-Namen zurück (für Kompatibilität)."""
         volume_state = self.config.get("volume_list_with_state")
         if volume_state:
             return [v["name"] for v in volume_state]
-        # Fallback auf alte volume_list
         return self.config.get("volume_list", ServerProfile.DEFAULTS["volume_list"])
 
     def get_json_path(self):
-        """Gibt den Pfad zur JSON-Konfigurationsdatei zurück."""
         return str(self.config_file)
 
     def get_active_profile_id(self) -> Optional[str]:
-        """Gibt die ID des aktiven Profils zurück."""
         return self.profile_manager.active_profile_id
 
     def get_active_profile_name(self) -> Optional[str]:
-        """Gibt den Namen des aktiven Profils zurück."""
         profile = self.profile_manager.get_active_profile()
         return profile.name if profile else None
+
+
+# =======================================
+# CONFIG DIALOG
+# =======================================
 
 
 class ConfigDialog(QDialog):
@@ -12909,18 +12560,15 @@ class ConfigDialog(QDialog):
         self._updating_language = False
         self._debug = True
         self._updating_profile = False
-        # Referenzen für Sprachaktualisierung speichern
-        self.profile_header_label = None  # wird in initUI gesetzt
+        self.profile_header_label = None
         self.language_group = None
         self.json_group = None
 
-        # Logger vom Parent übernehmen
         if parent and hasattr(parent, "logger"):
             self.logger = parent.logger
         else:
             self.logger = AppLogger()
 
-        # Sprach-Listener registrieren
         LANG.add_listener(self.update_ui_language)
         self.debug_log(
             f"Listener registriert, aktuelle Sprache: {LANG.current_language}"
@@ -12932,8 +12580,6 @@ class ConfigDialog(QDialog):
     def debug_log(self, message):
         """Debug-Ausgabe mit Zeitstempel."""
         if self._debug:
-            from datetime import datetime
-
             timestamp = datetime.now().strftime("%H:%M:%S.%f")[:-3]
             print(f"[{timestamp}] [DEBUG] {message}")
             if hasattr(self, "logger"):
@@ -12986,7 +12632,6 @@ class ConfigDialog(QDialog):
             QPushButton#btn_cancel:hover {
                 background-color: #666;
             }
-            /* Volumes-Buttons (dunkelblau) – für schmale GUI optimiert */
             QPushButton#vol_detect,
             QPushButton#vol_add,
             QPushButton#vol_up,
@@ -13004,7 +12649,6 @@ class ConfigDialog(QDialog):
                 background-color: #0d47a1;
                 border: 1px solid #007AFF;
             }
-            /* Speziell für den Löschen-Button – rot */
             QPushButton#vol_delete {
                 background-color: #d32f2f;
                 color: #ffffff;
@@ -13016,7 +12660,6 @@ class ConfigDialog(QDialog):
                 background-color: #b71c1c;
                 border: 1px solid #007AFF;
             }
-            /* Profile-Buttons (dunkelblau) */
             QPushButton#btn_activate,
             QPushButton#btn_rename,
             QPushButton#btn_duplicate {
@@ -13115,19 +12758,23 @@ class ConfigDialog(QDialog):
                     logo_label = QLabel()
                     logo_label.setPixmap(
                         pixmap.scaled(
-                            80, 80, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                            80, 80,
+                            Qt.AspectRatioMode.KeepAspectRatio,
+                            Qt.TransformationMode.SmoothTransformation,
                         )
                     )
-                    logo_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+                    logo_label.setAlignment(
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                    )
                     header_layout.addStretch()
                     header_layout.addWidget(logo_label)
                     header_layout.addStretch()
-            except:
+            except Exception:
                 pass
 
         title_label = QLabel("Universal NAS Management")
         title_label.setStyleSheet("font-size: 20px; font-weight: bold; color: #ffffff;")
-        title_label.setAlignment(Qt.AlignCenter)
+        title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         header_layout.addWidget(title_label)
 
         icon_path = os.path.join(script_dir, "AnyNasPy.png")
@@ -13138,14 +12785,18 @@ class ConfigDialog(QDialog):
                     icon_label = QLabel()
                     icon_label.setPixmap(
                         pixmap.scaled(
-                            60, 60, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                            60, 60,
+                            Qt.AspectRatioMode.KeepAspectRatio,
+                            Qt.TransformationMode.SmoothTransformation,
                         )
                     )
-                    icon_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+                    icon_label.setAlignment(
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                    )
                     header_layout.addStretch()
                     header_layout.addWidget(icon_label)
                     header_layout.addStretch()
-            except:
+            except Exception:
                 pass
 
         main_layout.addLayout(header_layout)
@@ -13154,9 +12805,10 @@ class ConfigDialog(QDialog):
         profile_name = self.config.get_active_profile_name() or "Kein Profil"
         profile_label = QLabel(f"📌 {tr('config_profile_active')}: {profile_name}")
         profile_label.setStyleSheet(
-            "color: #4CAF50; font-size: 13px; padding: 5px; background-color: #1a1a1a; border-radius: 4px;"
+            "color: #4CAF50; font-size: 13px; padding: 5px; "
+            "background-color: #1a1a1a; border-radius: 4px;"
         )
-        profile_label.setAlignment(Qt.AlignCenter)
+        profile_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         main_layout.addWidget(profile_label)
 
         self.profile_header_label = profile_label
@@ -13164,22 +12816,18 @@ class ConfigDialog(QDialog):
         # Tab-Widget
         self.tab_widget = QTabWidget()
 
-        # Tab 1: Allgemein (NAS Einstellungen + Sprache)
         self.general_tab = QWidget()
         self._init_general_tab()
         self.tab_widget.addTab(self.general_tab, tr("config_tab_general"))
 
-        # Tab 2: Volumes
         self.volumes_tab = QWidget()
         self._init_volumes_tab()
         self.tab_widget.addTab(self.volumes_tab, tr("config_tab_volumes"))
 
-        # Tab 3: Zeiteinstellungen
         self.timing_tab = QWidget()
         self._init_timing_tab()
         self.tab_widget.addTab(self.timing_tab, tr("config_tab_timing"))
 
-        # Tab 4: Profile
         self.profiles_tab = QWidget()
         self._init_profiles_tab()
         self.tab_widget.addTab(self.profiles_tab, tr("config_tab_profiles"))
@@ -13210,7 +12858,7 @@ class ConfigDialog(QDialog):
         self.status_label.setStyleSheet(
             "color: #888888; font-size: 11px; padding: 5px;"
         )
-        self.status_label.setAlignment(Qt.AlignCenter)
+        self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         main_layout.addWidget(self.status_label)
 
         # Dialog zentrieren
@@ -13235,7 +12883,7 @@ class ConfigDialog(QDialog):
         scroll_layout.setSpacing(15)
 
         # === Sprachauswahl ===
-        self.language_group = QGroupBox(tr("language"))  # Referenz speichern
+        self.language_group = QGroupBox(tr("language"))
         lang_layout = QHBoxLayout()
         self.lang_combo = QComboBox()
         for code, name in LanguageManager.LANGUAGES.items():
@@ -13249,9 +12897,7 @@ class ConfigDialog(QDialog):
         self.language_group.setLayout(lang_layout)
         scroll_layout.addWidget(self.language_group)
 
-        # ═══════════════════════════════════════════════════════
         # Sprachausgabe-Checkbox
-        # ═══════════════════════════════════════════════════════
         self.speech_group = QGroupBox(tr("speech_enabled_label"))
         speech_layout = QVBoxLayout()
 
@@ -13274,12 +12920,9 @@ class ConfigDialog(QDialog):
                 border: 1px solid #007AFF;
             }
         """)
-        self.speech_checkbox.setChecked(
-            self.config.get("speech_enabled", True)
-        )
+        self.speech_checkbox.setChecked(self.config.get("speech_enabled", True))
         speech_layout.addWidget(self.speech_checkbox)
 
-        # Beschreibung
         self.speech_hint_label = QLabel(tr("speech_enabled_hint"))
         self.speech_hint_label.setStyleSheet(
             "color: #888888; font-size: 11px; padding: 4px 4px 4px 26px;"
@@ -13298,17 +12941,13 @@ class ConfigDialog(QDialog):
         nas_layout.setColumnStretch(1, 1)
 
         self.nas_labels = {}
-
         row = 0
 
-        # ═══════════════════════════════════════════════════════
-        # NAS-Hersteller mit Auto-Erkennung + Benutzerdefiniert
-        # ═══════════════════════════════════════════════════════
+        # Hersteller
         label = QLabel(tr("vendor_label"))
         self.nas_labels["nas_vendor"] = label
         nas_layout.addWidget(label, row, 0)
 
-        # Container für Combobox + Auto-Erkennen-Button
         vendor_container = QWidget()
         vendor_layout = QHBoxLayout(vendor_container)
         vendor_layout.setContentsMargins(0, 0, 0, 0)
@@ -13317,19 +12956,13 @@ class ConfigDialog(QDialog):
         self.nas_vendor_combo = QComboBox()
         self.nas_vendor_combo.setToolTip(tr("vendor_tooltip"))
 
-        # Alle Hersteller aus NasVendor laden
         for vendor_key in NasVendor.get_all_keys():
             display_name = tr(f"vendor_{vendor_key}")
             self.nas_vendor_combo.addItem(display_name, vendor_key)
 
-        # Signal für Wechsel auf "Benutzerdefiniert"
-        self.nas_vendor_combo.currentIndexChanged.connect(
-            self.on_vendor_changed
-        )
-
+        self.nas_vendor_combo.currentIndexChanged.connect(self.on_vendor_changed)
         vendor_layout.addWidget(self.nas_vendor_combo, stretch=1)
 
-        # Auto-Erkennen-Button
         self.vendor_auto_btn = QPushButton(tr("vendor_auto_detect"))
         self.vendor_auto_btn.setObjectName("btn_vendor_auto")
         self.vendor_auto_btn.setToolTip(tr("vendor_auto_detect_tooltip"))
@@ -13354,12 +12987,9 @@ class ConfigDialog(QDialog):
         """)
 
         vendor_layout.addWidget(self.vendor_auto_btn)
-
         nas_layout.addWidget(vendor_container, row, 1)
 
-        # ═══════════════════════════════════════════════════════
-        # Benutzerdefinierter Shutdown-Befehl (nur bei "custom")
-        # ═══════════════════════════════════════════════════════
+        # Benutzerdefinierter Shutdown-Befehl
         row += 1
         self.custom_cmd_label = QLabel(tr("custom_cmd_label"))
         self.nas_labels["custom_cmd"] = self.custom_cmd_label
@@ -13371,13 +13001,10 @@ class ConfigDialog(QDialog):
         custom_cmd_layout.setSpacing(6)
 
         self.custom_command_edit = QLineEdit()
-        self.custom_command_edit.setPlaceholderText(
-            "sudo shutdown -h now; sudo poweroff"
-        )
+        self.custom_command_edit.setPlaceholderText("sudo shutdown -h now; sudo poweroff")
         self.custom_command_edit.setToolTip(tr("custom_cmd_tooltip"))
         custom_cmd_layout.addWidget(self.custom_command_edit, stretch=1)
 
-        # Hilfe-Button
         self.custom_cmd_help_btn = QPushButton("?")
         self.custom_cmd_help_btn.setObjectName("btn_custom_cmd_help")
         self.custom_cmd_help_btn.setToolTip(tr("custom_cmd_help_tooltip"))
@@ -13399,18 +13026,15 @@ class ConfigDialog(QDialog):
 
         nas_layout.addWidget(custom_cmd_container, row, 1)
 
-        # Hinweis-Text darunter
         row += 1
         self.custom_cmd_hint = QLabel(tr("custom_cmd_hint"))
         self.custom_cmd_hint.setStyleSheet(
             "color: #888888; font-size: 10px; padding: 2px 2px 2px 4px;"
         )
         self.custom_cmd_hint.setWordWrap(True)
-        # Wird dynamisch ein-/ausgeblendet
         self.custom_cmd_hint_row = row
         nas_layout.addWidget(self.custom_cmd_hint, row, 0, 1, 2)
 
-        # Referenzen für dynamisches Ein-/Ausblenden speichern
         self.custom_cmd_widgets = [
             self.custom_cmd_label,
             custom_cmd_container,
@@ -13459,7 +13083,6 @@ class ConfigDialog(QDialog):
         self.mac_find_btn = QPushButton(tr("config_mac_find"))
         self.mac_find_btn.setObjectName("btn_mac_help")
         self.mac_find_btn.setToolTip(tr("config_mac_find_tooltip"))
-        # ⭐ Auto-Erkennung + Fallback auf Hilfe
         self.mac_find_btn.clicked.connect(self.auto_detect_mac_address)
         mac_layout.addWidget(self.mac_find_btn)
         nas_layout.addLayout(mac_layout, row, 1)
@@ -13503,7 +13126,7 @@ class ConfigDialog(QDialog):
         scroll_layout.addWidget(self.nas_group)
 
         # === JSON-Pfad ===
-        self.json_group = QGroupBox(tr("config_json_path"))  # Referenz speichern
+        self.json_group = QGroupBox(tr("config_json_path"))
         json_layout = QHBoxLayout()
         self.json_path_label = QLabel(str(self.config.get_json_path()))
         self.json_path_label.setStyleSheet(
@@ -13520,12 +13143,10 @@ class ConfigDialog(QDialog):
         self.json_group.setLayout(json_layout)
         scroll_layout.addWidget(self.json_group)
 
-
-        # ═══════════════ PASSWORT-VERWALTUNG ═══════════════
+        # Passwort-Verwaltung
         self.password_group = QGroupBox(tr("clear_password_title"))
-        password_layout = QHBoxLayout() # Button neben der Erklärung
+        password_layout = QHBoxLayout()
 
-        # Beschreibung
         self.pw_desc_label = QLabel(tr("clear_password_description"))
         self.pw_desc_label.setStyleSheet(
             "color: #888888; font-size: 11px; padding: 4px;"
@@ -13533,25 +13154,9 @@ class ConfigDialog(QDialog):
         self.pw_desc_label.setWordWrap(True)
         password_layout.addWidget(self.pw_desc_label)
 
-        # Button
-        self.clear_password_btn = QPushButton(tr("clear_password_button")
-        )
+        self.clear_password_btn = QPushButton(tr("clear_password_button"))
         self.clear_password_btn.setObjectName("btn_clear_password")
         self.clear_password_btn.clicked.connect(self.clear_stored_password)
-        # self.clear_password_btn.setStyleSheet(
-        #     "QPushButton#btn_clear_password {"
-        #     "  background-color: #d32f2f;"
-        #     "  color: white;"
-        #     "  font-weight: bold;"
-        #     "  padding: 8px 16px;"
-        #     "  min-width: 200px;"
-        #     "}"
-        #     "QPushButton#btn_clear_password:hover {"
-        #     "  background-color: #b71c1c;"
-        #     "  border: 1px solid #ffffff;"
-        #     "}"
-        # )
-
         password_layout.addWidget(self.clear_password_btn)
 
         self.password_group.setLayout(password_layout)
@@ -13563,11 +13168,7 @@ class ConfigDialog(QDialog):
         layout.addWidget(scroll)
 
     def auto_detect_vendor(self):
-        """
-        Erkennt den NAS-Hersteller per SSH und setzt die Combobox.
-        Zeigt dem User eine Bestätigung, bevor der Wert übernommen wird.
-        """
-        # ─── Voraussetzungen prüfen ───
+        """Erkennt den NAS-Hersteller per SSH und setzt die Combobox."""
         nas_user = self.nas_user_edit.text().strip()
         nas_ip = self.nas_ip_edit.text().strip()
         ssh_key = self.ssh_key_edit.text().strip()
@@ -13580,12 +13181,8 @@ class ConfigDialog(QDialog):
             )
             return
 
-        # ─── Button deaktivieren während Erkennung ───
         self.vendor_auto_btn.setEnabled(False)
         self.vendor_auto_btn.setText(tr("vendor_detect_in_progress"))
-
-        # Text-Änderung sichtbar machen BEVOR der blockierende
-        # SSH-Aufruf startet.
         self.vendor_auto_btn.repaint()
         self.vendor_auto_btn.update()
         QApplication.processEvents()
@@ -13593,9 +13190,6 @@ class ConfigDialog(QDialog):
         time.sleep(0.1)
         QApplication.processEvents()
 
-        # ─── Konfiguration vorübergehend setzen (für detect_nas_vendor) ───
-        # Wir übergeben die aktuellen Werte aus den Eingabefeldern
-        # (nicht aus self.config, weil der User sie gerade geändert haben könnte)
         original_user = self.config.get("nas_user", "")
         original_ip = self.config.get("nas_ip", "")
         original_key = self.config.get("ssh_key_path", "")
@@ -13605,20 +13199,16 @@ class ConfigDialog(QDialog):
         self.config.set("ssh_key_path", ssh_key)
 
         try:
-            # ─── GUI aktualisieren vor Erkennung ───
             QApplication.processEvents()
 
-            # ─── Erkennung durchführen ───
             parent = self.parent()
             if parent and hasattr(parent, "detect_nas_vendor"):
                 vendor_key, raw_output = parent.detect_nas_vendor()
             else:
                 vendor_key, raw_output = None, "Parent hat keine detect_nas_vendor()"
 
-            # ─── GUI aktualisieren nach Erkennung ───
             QApplication.processEvents()
 
-            # ─── Sonderfall: SSH-Key fehlt ───
             if raw_output and raw_output.startswith("SSH-Key nicht gefunden:"):
                 missing_path = raw_output.replace("SSH-Key nicht gefunden: ", "")
                 QMessageBox.warning(
@@ -13630,15 +13220,11 @@ class ConfigDialog(QDialog):
                     "Auto-Erkennung: SSH-Key fehlt", missing_path
                 )
             elif vendor_key:
-                # ─── Erkennung erfolgreich ───
-                # Aktuellen Wert ermitteln
                 current_index = self.nas_vendor_combo.currentIndex()
                 current_vendor_key = self.nas_vendor_combo.itemData(current_index)
                 current_vendor_display = tr(f"vendor_{current_vendor_key}")
-
                 detected_display = tr(f"vendor_{vendor_key}")
 
-                # Wenn schon derselbe → nur Info
                 if vendor_key == current_vendor_key:
                     QMessageBox.information(
                         self,
@@ -13646,14 +13232,12 @@ class ConfigDialog(QDialog):
                         tr("vendor_detect_success").format(detected_display),
                     )
                 else:
-                    # ⭐ Anderer Wert → mit übersetzten Ja/Nein-Buttons nachfragen
                     if self._msgbox_question(
                         tr("vendor_label"),
                         tr("vendor_detect_success_question").format(
                             detected_display, current_vendor_display
                         ),
                     ):
-                        # Combobox setzen
                         new_index = self.nas_vendor_combo.findData(vendor_key)
                         if new_index >= 0:
                             self.nas_vendor_combo.setCurrentIndex(new_index)
@@ -13664,11 +13248,9 @@ class ConfigDialog(QDialog):
                                 "color: #4CAF50; font-size: 11px; padding: 5px;"
                             )
             else:
-                # ─── Erkennung fehlgeschlagen ───
                 error_detail = raw_output if raw_output else ""
                 error_lower = error_detail.lower()
 
-                # Fallunterscheidung nach Fehlertyp (erweiterte Muster)
                 ssh_key_errors = [
                     "permission denied",
                     "publickey",
@@ -13690,21 +13272,18 @@ class ConfigDialog(QDialog):
                 ]
 
                 if any(p in error_lower for p in ssh_key_errors):
-                    # SSH-Key nicht akzeptiert
                     QMessageBox.warning(
                         self,
                         tr("vendor_label"),
                         tr("vendor_detect_no_ssh"),
                     )
                 elif any(p in error_lower for p in nas_offline_errors):
-                    # NAS nicht erreichbar
                     QMessageBox.warning(
                         self,
                         tr("vendor_label"),
                         tr("vendor_detect_nas_offline"),
                     )
                 else:
-                    # Unbekannter Fehler
                     QMessageBox.warning(
                         self,
                         tr("vendor_label"),
@@ -13717,29 +13296,22 @@ class ConfigDialog(QDialog):
                 )
 
         except Exception as e:
-            self.logger.log_error(
-                "Fehler bei Auto-Erkennung", str(e), e
-            )
+            self.logger.log_error("Fehler bei Auto-Erkennung", str(e), e)
             QMessageBox.warning(
                 self,
                 tr("vendor_label"),
                 tr("vendor_detect_error").format(str(e)),
             )
         finally:
-            # ─── Button reaktivieren ───
             self.vendor_auto_btn.setEnabled(True)
             self.vendor_auto_btn.setText(tr("vendor_auto_detect"))
 
     def on_vendor_changed(self, index: int):
-        """
-        Wird aufgerufen, wenn der Hersteller in der Combobox geändert wird.
-        Blendet das Benutzerdefiniert-Feld ein oder aus.
-        """
+        """Blendet das Benutzerdefiniert-Feld ein oder aus."""
         try:
             vendor_key = self.nas_vendor_combo.itemData(index)
             is_custom = (vendor_key == "custom")
 
-            # Alle Custom-Widgets ein-/ausblenden
             for widget in self.custom_cmd_widgets:
                 widget.setVisible(is_custom)
 
@@ -13748,9 +13320,7 @@ class ConfigDialog(QDialog):
                 f": {vendor_key} (Benutzerdefiniert: {is_custom})",
             )
         except Exception as e:
-            self.logger.log_error(
-                "Fehler bei on_vendor_changed", str(e), e
-            )
+            self.logger.log_error("Fehler bei on_vendor_changed", str(e), e)
 
     def show_shutdown_help(self):
         """Zeigt einen Dialog mit typischen Shutdown-Befehlen."""
@@ -13762,14 +13332,13 @@ class ConfigDialog(QDialog):
         )
 
     def _init_volumes_tab(self):
-        """Initialisiert den Volumes-Tab mit Liste, Checkboxen und zweizeiligen Buttons."""
+        """Initialisiert den Volumes-Tab."""
         layout = QVBoxLayout(self.volumes_tab)
         layout.setSpacing(10)
 
         self.volumes_group = QGroupBox(tr("config_volumes_group"))
         volumes_layout = QVBoxLayout()
 
-        # Titelzeile
         title_layout = QHBoxLayout()
         self.volumes_title_label = QLabel(tr("volumes_title"))
         self.volumes_title_label.setObjectName("volumes_title")
@@ -13781,9 +13350,7 @@ class ConfigDialog(QDialog):
         title_layout.addWidget(self.select_all_btn_vol)
         volumes_layout.addLayout(title_layout)
 
-        # ═══════════════════════════════════════════════════════
-        # Info-Panel für Volume-Erkennungs-Status (nur bei Erkennung sichtbar)
-        # ═══════════════════════════════════════════════════════
+        # Info-Panel für Volume-Erkennung
         self.volume_detect_panel = QFrame()
         self.volume_detect_panel.setObjectName("volume_detect_panel")
         self.volume_detect_panel.setStyleSheet("""
@@ -13798,16 +13365,14 @@ class ConfigDialog(QDialog):
         detect_panel_layout.setContentsMargins(10, 8, 10, 8)
         detect_panel_layout.setSpacing(10)
 
-        # Icon/Label links
         self.volume_detect_icon = QLabel("")
         self.volume_detect_icon.setStyleSheet(
             "font-size: 16px; padding: 0; background: transparent;"
         )
         self.volume_detect_icon.setFixedWidth(24)
-        self.volume_detect_icon.setAlignment(Qt.AlignCenter)
+        self.volume_detect_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         detect_panel_layout.addWidget(self.volume_detect_icon)
 
-        # Status-Text
         self.volume_detect_label = QLabel("")
         self.volume_detect_label.setStyleSheet(
             "color: #ffffff; font-size: 12px; background: transparent;"
@@ -13815,9 +13380,8 @@ class ConfigDialog(QDialog):
         self.volume_detect_label.setWordWrap(True)
         detect_panel_layout.addWidget(self.volume_detect_label, stretch=1)
 
-        # Fortschrittsbalken (nur während Erkennung sichtbar)
         self.volume_detect_progress = QProgressBar()
-        self.volume_detect_progress.setRange(0, 0)  # Indeterminate
+        self.volume_detect_progress.setRange(0, 0)
         self.volume_detect_progress.setFixedWidth(120)
         self.volume_detect_progress.setFixedHeight(8)
         self.volume_detect_progress.setTextVisible(False)
@@ -13834,28 +13398,31 @@ class ConfigDialog(QDialog):
         """)
         detect_panel_layout.addWidget(self.volume_detect_progress)
 
-        # Standardmäßig unsichtbar
         self.volume_detect_panel.setVisible(False)
         volumes_layout.addWidget(self.volume_detect_panel)
 
-        # Liste
+        # Volume-Liste
         self.volume_list_widget = QListWidget()
-        self.volume_list_widget.setSelectionMode(QListWidget.SingleSelection)
-        self.volume_list_widget.setDragDropMode(QListWidget.InternalMove)
+        # FIX: QListWidget.SingleSelection / InternalMove → QAbstractItemView-Enums
+        self.volume_list_widget.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection
+        )
+        self.volume_list_widget.setDragDropMode(
+            QAbstractItemView.DragDropMode.InternalMove
+        )
         self.volume_list_widget.setStyleSheet("""
             QListWidget::item { padding: 5px; }
             QListWidget::item:selected { background-color: #007AFF; color: white; }
         """)
         volumes_layout.addWidget(self.volume_list_widget)
 
-        # Buttons in 2 Zeilen (GridLayout) – für schmale GUI geeignet
+        # Buttons (2 Zeilen)
         btn_grid = QGridLayout()
         btn_grid.setSpacing(8)
         btn_grid.setColumnStretch(0, 1)
         btn_grid.setColumnStretch(1, 1)
         btn_grid.setColumnStretch(2, 1)
 
-        # Zeile 1
         self.move_up_btn = QPushButton("↑ " + tr("volumes_move_up"))
         self.move_up_btn.setObjectName("vol_up")
         self.move_up_btn.clicked.connect(self.move_volume_up)
@@ -13864,9 +13431,8 @@ class ConfigDialog(QDialog):
         self.move_down_btn = QPushButton("↓ " + tr("volumes_move_down"))
         self.move_down_btn.setObjectName("vol_down")
         self.move_down_btn.clicked.connect(self.move_volume_down)
-        btn_grid.addWidget(self.move_down_btn, 0, 1)  # 0=1.Zeile und 1=2. Button
+        btn_grid.addWidget(self.move_down_btn, 0, 1)
 
-        # Zeile 2
         self.detect_btn = QPushButton(tr("volumes_auto_detect"))
         self.detect_btn.setObjectName("vol_detect")
         self.detect_btn.clicked.connect(self.detect_volumes)
@@ -13884,7 +13450,6 @@ class ConfigDialog(QDialog):
 
         volumes_layout.addLayout(btn_grid)
 
-        # Hinweis
         self.volumes_hint = QLabel(tr("volumes_hint_v2"))
         self.volumes_hint.setStyleSheet("color: #888888; font-size: 11px;")
         self.volumes_hint.setWordWrap(True)
@@ -13901,7 +13466,6 @@ class ConfigDialog(QDialog):
         self.volume_list_widget.clear()
         volume_state = self.config.get("volume_list_with_state", [])
         if not volume_state:
-            # Fallback: aus volume_list eine Liste mit aktiv erstellen
             volume_names = self.config.get("volume_list", [])
             volume_state = [{"name": v, "checked": True} for v in volume_names]
 
@@ -13909,15 +13473,16 @@ class ConfigDialog(QDialog):
             name = entry.get("name", "")
             checked = entry.get("checked", True)
             item = QListWidgetItem(name)
-            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-            item.setCheckState(Qt.Checked if checked else Qt.Unchecked)
-            # ⭐ v2.3.0: Kein Zwangs-Häkchen mehr — alle Volumes frei wählbar
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(
+                Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked
+            )
             self.volume_list_widget.addItem(item)
 
         self.update_select_all_button_state()
 
     def update_select_all_button_state(self):
-        """Aktualisiert den Zustand des 'Alle'-Buttons basierend auf den Checkboxen."""
+        """Aktualisiert den Zustand des 'Alle'-Buttons."""
         count = self.volume_list_widget.count()
         if count == 0:
             self.select_all_btn_vol.setChecked(False)
@@ -13925,10 +13490,9 @@ class ConfigDialog(QDialog):
             return
 
         all_checked = True
-        # ⭐ v2.3.0: ALLE Volumes prüfen (kein Skip für erstes Item)
         for i in range(0, count):
             item = self.volume_list_widget.item(i)
-            if item.checkState() != Qt.Checked:
+            if item.checkState() != Qt.CheckState.Checked:
                 all_checked = False
                 break
 
@@ -13938,18 +13502,16 @@ class ConfigDialog(QDialog):
     def toggle_all_volumes_dialog(self, checked):
         """Setzt ALLE Volumes auf den Zustand von checked."""
         count = self.volume_list_widget.count()
-        # ⭐ v2.3.0: ALLE Volumes togglen (kein Skip für erstes Item)
         for i in range(0, count):
             item = self.volume_list_widget.item(i)
-            item.setCheckState(Qt.Checked if checked else Qt.Unchecked)
+            item.setCheckState(
+                Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked
+            )
         self.update_select_all_button_state()
 
     def detect_volumes(self):
-        """
-        Erkennt verfügbare Volumes auf dem NAS und fügt sie der Liste hinzu.
-        """
+        """Erkennt verfügbare Volumes auf dem NAS und fügt sie der Liste hinzu."""
         try:
-            # ─── Info-Panel + Button-Feedback sofort ───
             self._set_volume_detect_status("running")
 
             self.detect_btn.setEnabled(False)
@@ -13959,7 +13521,6 @@ class ConfigDialog(QDialog):
             self.detect_btn.update()
             QApplication.processEvents()
 
-            # ─── Aktuelle Dialogwerte in die Config übernehmen ───
             current_vendor = self.nas_vendor_combo.currentData() or "synology"
             current_user = self.nas_user_edit.text().strip()
             current_ip = self.nas_ip_edit.text().strip()
@@ -13975,7 +13536,6 @@ class ConfigDialog(QDialog):
                 f"Hersteller: {current_vendor}, IP: {current_ip}",
             )
 
-            # ─── Erkennung via AnyNasPy ───
             detected = []
             parent = self.parent()
             if parent and hasattr(parent, "detect_nas_volumes"):
@@ -13987,14 +13547,12 @@ class ConfigDialog(QDialog):
                     f"{len(detected)} Volumes gefunden",
                 )
 
-            # ─── Fallback smbclient ───
             if not detected:
                 self.logger.log_action(
                     "Volume-Erkennung Fallback smbclient (in ConfigDialog)"
                 )
                 detected = self._detect_volumes_via_smbclient()
 
-            # ─── Volumes zur Liste hinzufügen ───
             if detected:
                 existing_names = set()
                 for i in range(self.volume_list_widget.count()):
@@ -14004,9 +13562,8 @@ class ConfigDialog(QDialog):
                 for name in detected:
                     if name not in existing_names:
                         item = QListWidgetItem(name)
-                        item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-                        item.setCheckState(Qt.Checked)
-                        # ⭐ v2.3.0: Kein Zwangs-Häkchen mehr
+                        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+                        item.setCheckState(Qt.CheckState.Checked)
                         self.volume_list_widget.addItem(item)
                         added += 1
 
@@ -14052,15 +13609,12 @@ class ConfigDialog(QDialog):
         self.update_select_all_button_state()
 
     def _detect_volumes_via_smbclient(self) -> list:
-        """
-        Fallback-Methode: Erkennt Volumes via smbclient über SSH.
-        """
+        """Fallback-Methode: Erkennt Volumes via smbclient über SSH."""
         try:
             nas_ip = self.config.get("nas_ip")
             nas_user = self.config.get("nas_user")
             ssh_key = self.config.get("ssh_key_path")
 
-            # SSH-Key expandieren (~ → /Users/...)
             expanded_key = os.path.expanduser(ssh_key)
 
             if not os.path.exists(expanded_key):
@@ -14085,9 +13639,7 @@ class ConfigDialog(QDialog):
                 "smbclient -L localhost -N 2>/dev/null | "
                 "grep -E '^[A-Za-z0-9_]+[[:space:]]+Disk' | awk '{print $1}'",
             ]
-            result = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=15
-            )
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
 
             self.logger.log_action(
                 "Fallback smbclient Ergebnis",
@@ -14097,12 +13649,11 @@ class ConfigDialog(QDialog):
             )
 
             if result.returncode == 0 and result.stdout.strip():
-                volumes = [
+                return [
                     line.strip()
                     for line in result.stdout.splitlines()
                     if line.strip()
                 ]
-                return volumes
             return []
         except Exception as e:
             self.logger.log_error(
@@ -14112,21 +13663,12 @@ class ConfigDialog(QDialog):
 
     def _set_volume_detect_status(self, state: str, found: int = 0,
                                    added: int = 0, existing: int = 0):
-        """
-        Aktualisiert das Info-Panel für die Volume-Erkennung.
-
-        Args:
-            state: "running" | "success" | "partial" | "failed" | "hidden"
-            found: Anzahl gefundener Volumes
-            added: Anzahl neu hinzugefügter Volumes
-            existing: Anzahl bereits vorhandener Volumes
-        """
+        """Aktualisiert das Info-Panel für die Volume-Erkennung."""
         try:
             if state == "hidden":
                 self.volume_detect_panel.setVisible(False)
                 return
 
-            # Panel sichtbar machen
             self.volume_detect_panel.setVisible(True)
 
             if state == "running":
@@ -14164,9 +13706,7 @@ class ConfigDialog(QDialog):
             elif state == "partial":
                 self.volume_detect_icon.setText("⚠")
                 self.volume_detect_label.setText(
-                    tr("volumes_detect_panel_partial").format(
-                        found, existing
-                    )
+                    tr("volumes_detect_panel_partial").format(found, existing)
                 )
                 self.volume_detect_progress.setVisible(False)
                 self.volume_detect_panel.setStyleSheet("""
@@ -14204,7 +13744,8 @@ class ConfigDialog(QDialog):
     def add_volume(self):
         """Fügt manuell ein neues Volume hinzu."""
         name, ok = QInputDialog.getText(
-            self, tr("volumes_add"), tr("volumes_enter_name"), QLineEdit.Normal, ""
+            self, tr("volumes_add"), tr("volumes_enter_name"),
+            QLineEdit.EchoMode.Normal, "",
         )
         if not ok or not name.strip():
             return
@@ -14217,9 +13758,8 @@ class ConfigDialog(QDialog):
                 return
 
         item = QListWidgetItem(name)
-        item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-        item.setCheckState(Qt.Checked)
-        # ⭐ v2.3.0: Kein Zwangs-Häkchen mehr
+        item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        item.setCheckState(Qt.CheckState.Checked)
         self.volume_list_widget.addItem(item)
         self.update_select_all_button_state()
 
@@ -14239,10 +13779,10 @@ class ConfigDialog(QDialog):
             self,
             tr("volumes_delete"),
             tr("volumes_confirm_delete").format(item.text()),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
         )
-        if reply == QMessageBox.Yes:
+        if reply == QMessageBox.StandardButton.Yes:
             self.volume_list_widget.takeItem(current_row)
             self.update_select_all_button_state()
 
@@ -14286,9 +13826,7 @@ class ConfigDialog(QDialog):
         self.auto_shutdown_spin.setSuffix(" s")
         time_layout.addWidget(self.auto_shutdown_spin, row, 1)
 
-        # ═══════════════════════════════════════════════════════
-        # ⭐ Auto-Shutdown-Ziel (Mac+NAS vs. Nur NAS)
-        # ═══════════════════════════════════════════════════════
+        # Auto-Shutdown-Ziel
         row += 1
         self.auto_shutdown_target_label = QLabel(
             tr("config_auto_shutdown_target")
@@ -14301,7 +13839,6 @@ class ConfigDialog(QDialog):
         target_layout.setContentsMargins(0, 0, 0, 0)
         target_layout.setSpacing(10)
 
-        # ─── 4 Radio-Buttons ───
         radio_style = (
             "QRadioButton { color: #ffffff; font-size: 12px; padding: 4px; }"
         )
@@ -14319,13 +13856,13 @@ class ConfigDialog(QDialog):
         target_layout.addWidget(self.target_nas_radio)
 
         self.target_mac_radio = QRadioButton(
-            tr("config_auto_shutdown_target_mac")   # ⬅️ NEU
+            tr("config_auto_shutdown_target_mac")
         )
         self.target_mac_radio.setStyleSheet(radio_style)
         target_layout.addWidget(self.target_mac_radio)
 
         self.target_none_radio = QRadioButton(
-            tr("config_auto_shutdown_target_none")  # ⬅️ NEU
+            tr("config_auto_shutdown_target_none")
         )
         self.target_none_radio.setStyleSheet(radio_style)
         target_layout.addWidget(self.target_none_radio)
@@ -14333,7 +13870,6 @@ class ConfigDialog(QDialog):
         target_layout.addStretch()
         time_layout.addWidget(target_container, row, 1)
 
-        # Hinweis
         row += 1
         self.auto_shutdown_target_hint = QLabel(
             tr("config_auto_shutdown_target_hint")
@@ -14379,13 +13915,12 @@ class ConfigDialog(QDialog):
         self.mount_retries_spin.setRange(1, 10)
         time_layout.addWidget(self.mount_retries_spin, row, 1)
 
-        # Zeile für shutdown_mac_delay
-        row = 5  # nach mount_retries
+        row = 5
         label = QLabel(tr("config_shutdown_mac_delay"))
         self.time_labels["shutdown_mac_delay"] = label
         time_layout.addWidget(label, row, 0)
         self.shutdown_mac_delay_spin = QSpinBox()
-        self.shutdown_mac_delay_spin.setRange(0, 30)  # 0-30 Sekunden
+        self.shutdown_mac_delay_spin.setRange(0, 30)
         self.shutdown_mac_delay_spin.setSuffix(" s")
         time_layout.addWidget(self.shutdown_mac_delay_spin, row, 1)
 
@@ -14398,9 +13933,7 @@ class ConfigDialog(QDialog):
         layout = QVBoxLayout(self.profiles_tab)
         layout.setContentsMargins(0, 0, 0, 0)
 
-        # Profile-Management-Widget einbetten
         self.profile_dialog = ProfileDialog(self.config.profile_manager, self)
-        # Wir verwenden den Dialog als Widget
         layout.addWidget(self.profile_dialog)
 
     def on_language_changed(self, index):
@@ -14418,38 +13951,32 @@ class ConfigDialog(QDialog):
             QTimer.singleShot(2000, lambda: self.status_label.setText(""))
 
     def update_ui_language(self):
+        """Aktualisiert die UI-Texte bei Sprachwechsel."""
         if self._updating_language:
             return
         self._updating_language = True
         try:
-            # Fenstertitel
             self.setWindowTitle(tr("config_title"))
 
-            # Tab-Titel
             self.tab_widget.setTabText(0, tr("config_tab_general"))
             self.tab_widget.setTabText(1, tr("config_tab_volumes"))
             self.tab_widget.setTabText(2, tr("config_tab_timing"))
             self.tab_widget.setTabText(3, tr("config_tab_profiles"))
 
-            # Sprache-Gruppe
             if self.language_group:
                 self.language_group.setTitle(tr("language"))
 
-            # Sprachausgabe-Gruppe
             if hasattr(self, "speech_group"):
                 self.speech_group.setTitle(tr("speech_enabled_label"))
             if hasattr(self, "speech_checkbox"):
                 self.speech_checkbox.setText(tr("speech_enabled_label"))
             if hasattr(self, "speech_hint_label"):
                 self.speech_hint_label.setText(tr("speech_enabled_hint"))
-                self.language_group.setTitle(tr("language"))
 
-            # Allgemein - NAS
             self.nas_group.setTitle(tr("config_nas_group"))
             if "nas_vendor" in self.nas_labels:
                 self.nas_labels["nas_vendor"].setText(tr("vendor_label"))
             if "nas_user" in self.nas_labels:
-                self.nas_labels["nas_user"].setText(tr("config_nas_user"))
                 self.nas_labels["nas_user"].setText(tr("config_nas_user"))
             if "nas_dns" in self.nas_labels:
                 self.nas_labels["nas_dns"].setText(tr("config_nas_dns"))
@@ -14465,7 +13992,6 @@ class ConfigDialog(QDialog):
             self.mac_find_btn.setText(tr("config_mac_find"))
             self.mac_find_btn.setToolTip(tr("config_mac_find_tooltip"))
 
-            # SSH-Buttons
             self.ssh_open_btn.setText("📂 " + tr("config_ssh_open"))
             self.ssh_open_btn.setToolTip(tr("config_ssh_open_tooltip"))
             self.ssh_create_btn.setText("🔑 " + tr("config_ssh_create"))
@@ -14473,24 +13999,20 @@ class ConfigDialog(QDialog):
             self.ssh_help_btn.setText(tr("config_ssh_help"))
             self.ssh_help_btn.setToolTip(tr("config_ssh_help_tooltip"))
 
-            # JSON-Gruppe
             if self.json_group:
                 self.json_group.setTitle(tr("config_json_path"))
             self.json_open_btn.setText("📂 " + tr("config_json_open"))
             self.json_open_btn.setToolTip(tr("config_json_open_tooltip"))
 
-            # Passwort-Verwaltung
             if hasattr(self, "password_group"):
                 self.password_group.setTitle(tr("clear_password_title"))
             if hasattr(self, "clear_password_btn"):
                 self.clear_password_btn.setText(
                     "🗑  " + tr("clear_password_button")
                 )
-            # Beschreibung neu setzen (falls Referenz vorhanden)
             if hasattr(self, "pw_desc_label"):
                 self.pw_desc_label.setText(tr("clear_password_description"))
 
-            # Volumes-Tab
             self.volumes_group.setTitle(tr("config_volumes_group"))
             self.volumes_title_label.setText(tr("volumes_title"))
             self.volumes_hint.setText(tr("volumes_hint_v2"))
@@ -14501,7 +14023,6 @@ class ConfigDialog(QDialog):
             self.move_down_btn.setText("↓ " + tr("volumes_move_down"))
             self.select_all_btn_vol.setText(tr("btn_select_all"))
 
-            # Timing
             self.time_group.setTitle(tr("config_time_group"))
             if "auto_shutdown" in self.time_labels:
                 self.time_labels["auto_shutdown"].setText(tr("config_auto_shutdown"))
@@ -14519,21 +14040,17 @@ class ConfigDialog(QDialog):
                 )
             if hasattr(self, "target_mac_radio"):
                 self.target_mac_radio.setText(
-                    tr("config_auto_shutdown_target_mac")    # ⬅️ NEU
+                    tr("config_auto_shutdown_target_mac")
                 )
             if hasattr(self, "target_none_radio"):
                 self.target_none_radio.setText(
-                    tr("config_auto_shutdown_target_none")   # ⬅️ NEU
-                )
-                self.target_nas_radio.setText(
-                    tr("config_auto_shutdown_target_nas")
+                    tr("config_auto_shutdown_target_none")
                 )
             if hasattr(self, "auto_shutdown_target_hint"):
                 self.auto_shutdown_target_hint.setText(
                     tr("config_auto_shutdown_target_hint")
                 )
             if "auto_start" in self.time_labels:
-                self.time_labels["auto_start"].setText(tr("config_auto_start"))
                 self.time_labels["auto_start"].setText(tr("config_auto_start"))
             if "wol_wait" in self.time_labels:
                 self.time_labels["wol_wait"].setText(tr("config_wol_wait"))
@@ -14546,31 +14063,25 @@ class ConfigDialog(QDialog):
                     tr("config_shutdown_mac_delay")
                 )
 
-            # ⭐ Hersteller-Namen in der Combobox aktualisieren
+            # Hersteller-Namen in der Combobox aktualisieren
             if hasattr(self, "nas_vendor_combo"):
-                # Aktuellen Wert merken
                 current_vendor = self.nas_vendor_combo.currentData()
-                # Alle Items neu setzen
                 for i in range(self.nas_vendor_combo.count()):
                     vendor_key = self.nas_vendor_combo.itemData(i)
                     display_name = tr(f"vendor_{vendor_key}")
                     self.nas_vendor_combo.setItemText(i, display_name)
-                # Aktuellen Wert wiederherstellen
                 if current_vendor:
                     idx = self.nas_vendor_combo.findData(current_vendor)
                     if idx >= 0:
                         self.nas_vendor_combo.setCurrentIndex(idx)
-                # Tooltip aktualisieren
                 self.nas_vendor_combo.setToolTip(tr("vendor_tooltip"))
 
-            # ⭐ Auto-Erkennen-Button aktualisieren
             if hasattr(self, "vendor_auto_btn"):
                 self.vendor_auto_btn.setText(tr("vendor_auto_detect"))
                 self.vendor_auto_btn.setToolTip(
                     tr("vendor_auto_detect_tooltip")
                 )
 
-            # ⭐ Benutzerdefiniert-Labels aktualisieren
             if hasattr(self, "custom_cmd_label"):
                 self.custom_cmd_label.setText(tr("custom_cmd_label"))
             if hasattr(self, "custom_command_edit"):
@@ -14581,83 +14092,48 @@ class ConfigDialog(QDialog):
                 )
             if hasattr(self, "custom_cmd_hint"):
                 self.custom_cmd_hint.setText(tr("custom_cmd_hint"))
-                self.vendor_auto_btn.setText(tr("vendor_auto_detect"))
-                self.vendor_auto_btn.setToolTip(
-                    tr("vendor_auto_detect_tooltip")
-                )
-                # Aktuellen Wert merken
-                current_vendor = self.nas_vendor_combo.currentData()
-                # Alle Items neu setzen
-                for i in range(self.nas_vendor_combo.count()):
-                    vendor_key = self.nas_vendor_combo.itemData(i)
-                    display_name = tr(f"vendor_{vendor_key}")
-                    self.nas_vendor_combo.setItemText(i, display_name)
-                # Aktuellen Wert wiederherstellen
-                if current_vendor:
-                    idx = self.nas_vendor_combo.findData(current_vendor)
-                    if idx >= 0:
-                        self.nas_vendor_combo.setCurrentIndex(idx)
-                # Tooltip aktualisieren
-                self.nas_vendor_combo.setToolTip(tr("vendor_tooltip"))
 
-            # Aktives Profil-Label direkt setzen
+            # Aktives Profil-Label
             if self.profile_header_label:
                 profile_name = self.config.get_active_profile_name() or "Kein Profil"
                 self.profile_header_label.setText(
                     f"📌 {tr('config_profile_active')}: {profile_name}"
                 )
 
-            # Profile-Tab wird über den eingebetteten Dialog aktualisiert
+            # FIX: Keine Referenzen mehr auf button_mac_only / button_scheduled /
+            # _update_scheduled_button_text() — diese Attribute existieren im
+            # ConfigDialog nicht (waren fälschlich aus AnyNasPy kopiert).
+
             if hasattr(self, "profile_dialog"):
                 self.profile_dialog.update_ui_language()
 
-            # NEU v2.2.0: Nur-Mac-Button
-            self.button_mac_only.setText(f"⏼ {tr('btn_shutdown_mac_only')}")
-            self.button_mac_only.setToolTip(tr("tooltip_shutdown_mac_only"))
-
-            # NEU v2.2.0: Zeitgeber-Button (abhängig von online/offline/aktiv)
-            self._update_scheduled_button_text()
-            self.button_scheduled.setText(tr("btn_scheduled_shutdown"))
-            self.button_scheduled.setToolTip(tr("tooltip_scheduled_shutdown"))
-
         except Exception as e:
             self.debug_log(f"EXCEPTION in update_ui_language: {e}")
-            import traceback
-
             self.debug_log(traceback.format_exc())
         finally:
             self._updating_language = False
 
     def closeEvent(self, event):
         """Entfernt den Listener beim Schließen."""
-        # self.debug_log("=== closeEvent ===")
         LANG.remove_listener(self.update_ui_language)
         super().closeEvent(event)
 
     def load_values(self):
         """Lädt die aktuellen Konfigurationswerte in die GUI."""
-        # ⭐ NAS-Hersteller setzen (NEU in v2.3.0)
         saved_vendor = self.config.get("nas_vendor", "synology")
         vendor_index = self.nas_vendor_combo.findData(saved_vendor)
         if vendor_index >= 0:
             self.nas_vendor_combo.setCurrentIndex(vendor_index)
         else:
-            # Fallback: synology
             fallback_index = self.nas_vendor_combo.findData("synology")
             if fallback_index >= 0:
                 self.nas_vendor_combo.setCurrentIndex(fallback_index)
 
-        # ⭐ Benutzerdefinierter Befehl laden
         self.custom_command_edit.setText(
             self.config.get("custom_shutdown_command", "sudo shutdown -h now")
         )
 
-        # ⭐ Custom-Widgets ein-/ausblenden (je nach Vendor)
         self.on_vendor_changed(self.nas_vendor_combo.currentIndex())
-        # Fallback: synology
-        fallback_index = self.nas_vendor_combo.findData("synology")
-        if fallback_index >= 0:
-            self.nas_vendor_combo.setCurrentIndex(fallback_index)
 
         self.nas_user_edit.setText(self.config.get("nas_user", ""))
         self.nas_dns_edit.setText(self.config.get("nas_dns", ""))
@@ -14668,16 +14144,14 @@ class ConfigDialog(QDialog):
 
         self.auto_shutdown_spin.setValue(self.config.get("auto_shutdown_delay", 120))
 
-        # ⭐ Auto-Shutdown-Ziel laden
         target = self.config.get("auto_shutdown_target", "both")
         if target == "nas_only":
             self.target_nas_radio.setChecked(True)
         elif target == "mac_only":
-            self.target_mac_radio.setChecked(True)   # ⬅️ NEU
+            self.target_mac_radio.setChecked(True)
         elif target == "none":
-            self.target_none_radio.setChecked(True)  # ⬅️ NEU
+            self.target_none_radio.setChecked(True)
         else:
-            self.target_both_radio.setChecked(True)
             self.target_both_radio.setChecked(True)
 
         self.auto_start_spin.setValue(self.config.get("auto_start_delay", 120))
@@ -14705,19 +14179,16 @@ class ConfigDialog(QDialog):
         print("SAVE_AND_ACCEPT - START")
         print("=" * 60)
 
-        # ⭐ NAS-Hersteller auslesen (NEU in v2.3.0)
         nas_vendor = self.nas_vendor_combo.currentData() or "synology"
         self.logger.log_action(
             "NAS-Hersteller aus Combobox gelesen",
             f"Wert: {nas_vendor}",
         )
 
-        # ⭐ Benutzerdefinierter Befehl
         custom_shutdown_command = self.custom_command_edit.text().strip()
         if not custom_shutdown_command:
             custom_shutdown_command = "sudo shutdown -h now"
 
-        # Werte aus GUI holen
         nas_user = self.nas_user_edit.text().strip()
         nas_dns = self.nas_dns_edit.text().strip()
         nas_ip = self.nas_ip_edit.text().strip()
@@ -14729,7 +14200,6 @@ class ConfigDialog(QDialog):
         print(f"    nas_ip: {nas_ip}")
         print(f"    nas_mac: {nas_mac}")
 
-        # IP-Validierung
         if nas_ip and not self.validate_ip(nas_ip):
             QMessageBox.warning(
                 self,
@@ -14738,15 +14208,16 @@ class ConfigDialog(QDialog):
             )
             return
 
-        # Volumes mit Zustand sammeln
         volume_data = []
         for i in range(self.volume_list_widget.count()):
             item = self.volume_list_widget.item(i)
             volume_data.append(
-                {"name": item.text(), "checked": (item.checkState() == Qt.Checked)}
+                {
+                    "name": item.text(),
+                    "checked": (item.checkState() == Qt.CheckState.Checked),
+                }
             )
 
-        # ⭐ v2.3.0: Warnung, wenn kein Volume aktiviert ist
         has_active_volume = any(v["checked"] for v in volume_data)
         if volume_data and not has_active_volume:
             if not self._msgbox_question(
@@ -14760,15 +14231,9 @@ class ConfigDialog(QDialog):
             self.logger.log_action(
                 "Speichern trotz leerer Volume-Auswahl bestätigt"
             )
-            item = self.volume_list_widget.item(i)
-            volume_data.append(
-                {"name": item.text(), "checked": (item.checkState() == Qt.Checked)}
-            )
 
-        # Zeiteinstellungen
         auto_shutdown = self.auto_shutdown_spin.value()
 
-        # ⭐ Auto-Shutdown-Ziel auslesen
         if self.target_none_radio.isChecked():
             auto_shutdown_target = "none"
         elif self.target_mac_radio.isChecked():
@@ -14777,6 +14242,7 @@ class ConfigDialog(QDialog):
             auto_shutdown_target = "nas_only"
         else:
             auto_shutdown_target = "both"
+
         self.logger.log_action(
             "Auto-Shutdown-Ziel ausgelesen",
             f"Wert: {auto_shutdown_target}",
@@ -14788,13 +14254,11 @@ class ConfigDialog(QDialog):
         mount_retries = self.mount_retries_spin.value()
         shutdown_mac_delay = self.shutdown_mac_delay_spin.value()
 
-        # ⭐ NEU: Sprachausgabe-Option speichern
         speech_enabled = self.speech_checkbox.isChecked()
         self.config.set("speech_enabled", speech_enabled)
 
-        # In self.config speichern
         self.config.set("nas_vendor", nas_vendor)
-        self.config.set("custom_shutdown_command", custom_shutdown_command)   # ⭐ NEU
+        self.config.set("custom_shutdown_command", custom_shutdown_command)
         self.config.set("nas_user", nas_user)
         self.config.set("nas_dns", nas_dns)
         self.config.set("nas_ip", nas_ip)
@@ -14803,7 +14267,7 @@ class ConfigDialog(QDialog):
         self.config.set("volume_list", [v["name"] for v in volume_data])
         self.config.set("volume_list_with_state", volume_data)
         self.config.set("auto_shutdown_delay", auto_shutdown)
-        self.config.set("auto_shutdown_target", auto_shutdown_target)   # ⬅️ NEU
+        self.config.set("auto_shutdown_target", auto_shutdown_target)
         self.config.set("auto_start_delay", auto_start)
         self.config.set("wol_wait_time", wol_wait)
         self.config.set("smb_wait_time", smb_wait)
@@ -14814,7 +14278,6 @@ class ConfigDialog(QDialog):
         print(f"    nas_user: {self.config.get('nas_user')}")
         print(f"    nas_ip: {self.config.get('nas_ip')}")
 
-        # Speichern in QSettings, JSON und Profil
         self.config.save_config()
 
         print("SAVE_AND_ACCEPT - ENDE")
@@ -14828,11 +14291,9 @@ class ConfigDialog(QDialog):
             tr("msg_reset_title"),
             tr("msg_reset_confirm"),
         ):
-            # Server-spezifische Standardwerte
             for key, value in ServerProfile.DEFAULTS.items():
                 self.config.set(key, value)
 
-            # Globale Standardwerte
             for key, value in Config.DEFAULTS.items():
                 self.config.set(key, value)
 
@@ -14845,27 +14306,16 @@ class ConfigDialog(QDialog):
             )
 
     def reload_after_profile_change(self):
-        """
-        Wird vom eingebetteten ProfileDialog aufgerufen, wenn dort
-        ein anderes Profil als aktiv gesetzt wurde.
-
-        Lädt die Config neu und aktualisiert die Werte in allen Tabs.
-        """
+        """Wird vom eingebetteten ProfileDialog aufgerufen."""
         try:
             self.logger.log_action(
                 "ConfigDialog: Profilwechsel erkannt – lade Werte neu"
             )
 
-            # ─── Config neu laden ───
             self.config.load_config()
-
-            # ─── Werte in alle Felder laden ───
             self.load_values()
-
-            # ─── Volumes-Liste neu laden ───
             self.load_volumes_into_list()
 
-            # ─── Aktiven Profilnamen im Header aktualisieren ───
             profile_name = self.config.get_active_profile_name() or "Kein Profil"
             if self.profile_header_label:
                 self.profile_header_label.setText(
@@ -14923,15 +14373,8 @@ class ConfigDialog(QDialog):
     def _is_synology_mac(self, mac):
         """Prüft ob die MAC-Adresse zu Synology gehört (OUI)."""
         synology_ouis = [
-            "00:11:32",
-            "00:17:42",
-            "00:19:99",
-            "00:25:90",
-            "00:26:09",
-            "00:26:2C",
-            "00:50:8B",
-            "00:0C:29",
-            "00:1B:21",
+            "00:11:32", "00:17:42", "00:19:99", "00:25:90", "00:26:09",
+            "00:26:2C", "00:50:8B", "00:0C:29", "00:1B:21",
         ]
         mac_upper = mac.upper()
         for oui in synology_ouis:
@@ -14942,22 +14385,21 @@ class ConfigDialog(QDialog):
     def find_mac_address(self):
         """Zeigt eine Anleitung zum Finden der MAC-Adresse."""
         help_text = """
-        <h2>So finden Sie die MAC-Adresse Ihres Synology NAS</h2>
+        <h2>So finden Sie die MAC-Adresse Ihres NAS</h2>
 
-        <p><b>Methode 1: Über die FRITZ!Box-Oberfläche (Empfohlen - Einfachste Methode)</b></p>
+        <p><b>Methode 1: Über die FRITZ!Box-Oberfläche (Empfohlen)</b></p>
         <ol>
             <li>Öffnen Sie die FRITZ!Box-Oberfläche im Browser: <b>http://fritz.box</b></li>
             <li>Melden Sie sich mit Ihrem FRITZ!Box-Passwort an</li>
             <li>Gehen Sie zu <b>Heimnetz</b> → <b>Netzwerk</b></li>
-            <li>Suchen Sie Ihr Synology NAS in der Geräteliste</li>
+            <li>Suchen Sie Ihr NAS in der Geräteliste</li>
             <li>Die MAC-Adresse wird in der Spalte <b>MAC-Adresse</b> angezeigt</li>
         </ol>
 
-        <p><b>Methode 2: Über die DSM-Oberfläche</b></p>
+        <p><b>Methode 2: Über die NAS-Oberfläche</b></p>
         <ol>
-            <li>Öffnen Sie die DSM-Oberfläche Ihres NAS im Browser</li>
-            <li>Gehen Sie zu <b>Systemsteuerung</b></li>
-            <li>Wählen Sie <b>Netzwerk</b> → <b>Netzwerkschnittstelle</b></li>
+            <li>Öffnen Sie die NAS-Oberfläche im Browser</li>
+            <li>Gehen Sie zu <b>Systemsteuerung</b> → <b>Netzwerk</b></li>
             <li>Die MAC-Adresse wird dort angezeigt (Format: XX:XX:XX:XX:XX:XX)</li>
         </ol>
 
@@ -14966,17 +14408,9 @@ class ConfigDialog(QDialog):
             <li>Öffnen Sie das Terminal</li>
             <li>Führen Sie aus: <code>ssh nasuser@IHRE-NAS-IP</code></li>
             <li>Geben Sie dann ein: <code>ifconfig | grep ether</code></li>
-            <li>Die MAC-Adresse wird angezeigt</li>
         </ol>
 
-        <p><b>Methode 4: Über die NAS-App (DS Finder)</b></p>
-        <ul>
-            <li>Öffnen Sie die DS Finder App auf Ihrem Smartphone</li>
-            <li>Wählen Sie Ihr NAS aus</li>
-            <li>Die MAC-Adresse wird in den Geräteinformationen angezeigt</li>
-        </ul>
-
-        <p><b>Methode 5: Auf dem NAS-Gehäuse</b></p>
+        <p><b>Methode 4: Auf dem NAS-Gehäuse</b></p>
         <ul>
             <li>Bei vielen NAS-Modellen ist die MAC auf einem Aufkleber auf der Rückseite</li>
         </ul>
@@ -14987,7 +14421,6 @@ class ConfigDialog(QDialog):
             <li>Sie besteht aus 12 Hexadezimal-Ziffern (0-9, A-F)</li>
             <li>Im Feld muss sie im Format <b>XX:XX:XX:XX:XX:XX</b> eingegeben werden</li>
             <li>Die MAC-Adresse ändert sich nie und ist fest mit der Hardware verbunden</li>
-            <li>Bei der FRITZ!Box sehen Sie auch die aktuelle IP-Adresse des NAS</li>
         </ul>
 
         <p style="color: #FF6B00;"><b>💡 Tipp:</b> Schreiben Sie sich die MAC-Adresse auf,
@@ -15008,7 +14441,6 @@ class ConfigDialog(QDialog):
             ips_found = []
             nas_dns = self.nas_dns_edit.text().strip()
 
-            # Methode 1: Bonjour/mDNS
             if nas_dns:
                 ip = self._resolve_mdns(nas_dns)
                 if ip:
@@ -15017,21 +14449,20 @@ class ConfigDialog(QDialog):
                         "IP via Bonjour gefunden", f"{nas_dns} -> {ip}"
                     )
 
-            # Methode 2: DNS-Auflösung
             if nas_dns and not ips_found:
                 ip = self._resolve_dns(nas_dns)
                 if ip:
                     ips_found.append(ip)
-                    self.logger.log_action("IP via DNS gefunden", f"{nas_dns} -> {ip}")
+                    self.logger.log_action(
+                        "IP via DNS gefunden", f"{nas_dns} -> {ip}"
+                    )
 
-            # Methode 3: ARP-Tabelle
             if not ips_found:
                 ip = self._find_synology_ip_in_arp()
                 if ip:
                     ips_found.append(ip)
                     self.logger.log_action("IP via ARP gefunden", ip)
 
-            # Methode 4: Ping-Sweep
             if not ips_found:
                 ip = self._scan_for_synology_ip()
                 if ip:
@@ -15065,25 +14496,18 @@ class ConfigDialog(QDialog):
 
         except Exception as e:
             self.logger.log_error("Fehler bei IP-Suche", str(e), e)
-            self.status_label.setText(f"❌ Fehler bei der IP-Suche: {str(e)[:50]}")
+            self.status_label.setText(
+                f"❌ Fehler bei der IP-Suche: {str(e)[:50]}"
+            )
             self.status_label.setStyleSheet(
                 "color: #FF0000; font-size: 12px; padding: 5px;"
             )
 
     def auto_detect_mac_address(self):
-        """
-        Erkennt die MAC-Adresse des NAS automatisch.
-
-        Ablauf:
-          1. Ping die IP → füllt ARP-Cache
-          2. Lies MAC aus `arp -a <ip>`
-          3. Falls erfolgreich → ins MAC-Feld eintragen
-          4. Falls fehlgeschlagen → Hilfe-Dialog anzeigen
-        """
+        """Erkennt die MAC-Adresse des NAS automatisch."""
         ip = self.nas_ip_edit.text().strip()
 
         if not ip or not self.validate_ip(ip):
-            # Keine gültige IP → direkt Hilfe zeigen
             self.logger.log_action(
                 "MAC-Erkennung: Keine gültige IP im Feld"
             )
@@ -15097,7 +14521,6 @@ class ConfigDialog(QDialog):
         QApplication.processEvents()
 
         try:
-            # ─── Schritt 1: Ping (füllt ARP-Cache) ───
             subprocess.run(
                 ["ping", "-c", "1", "-t", "2", ip],
                 capture_output=True,
@@ -15106,7 +14529,6 @@ class ConfigDialog(QDialog):
             )
             QApplication.processEvents()
 
-            # ─── Schritt 2: MAC aus ARP-Tabelle ───
             result = subprocess.run(
                 ["arp", "-n", ip],
                 capture_output=True,
@@ -15115,7 +14537,6 @@ class ConfigDialog(QDialog):
             )
             output = result.stdout
 
-            # ─── Schritt 3: MAC-Adresse mit Regex extrahieren ───
             mac_match = re.search(
                 r"([0-9a-fA-F]{1,2}[:-]){5}[0-9a-fA-F]{1,2}",
                 output,
@@ -15123,13 +14544,11 @@ class ConfigDialog(QDialog):
 
             if mac_match:
                 mac = mac_match.group(0)
-                # Normalisieren: führende Nullen ergänzen, Doppelpunkt
                 mac_parts = re.split(r"[:-]", mac)
                 mac_normalized = ":".join(
                     p.zfill(2).upper() for p in mac_parts
                 )
 
-                # Ins Feld eintragen
                 self.nas_mac_edit.setText(mac_normalized)
 
                 self.status_label.setText(
@@ -15142,7 +14561,6 @@ class ConfigDialog(QDialog):
                     "MAC-Adresse erkannt", mac_normalized
                 )
 
-                # Kurze Bestätigung als Dialog
                 QMessageBox.information(
                     self,
                     tr("config_mac_help"),
@@ -15151,7 +14569,6 @@ class ConfigDialog(QDialog):
                     ),
                 )
             else:
-                # Kein Treffer → Hilfe zeigen
                 self.logger.log_action(
                     "MAC-Erkennung: Keine MAC in ARP gefunden",
                     f"arp-Ausgabe: {output[:100]}",
@@ -15170,7 +14587,6 @@ class ConfigDialog(QDialog):
             self.status_label.setStyleSheet(
                 "color: #FF6B00; font-size: 11px; padding: 5px;"
             )
-            # Fehler → Hilfe anzeigen
             self.find_mac_address()
 
     def _resolve_mdns(self, dns_name):
@@ -15182,11 +14598,9 @@ class ConfigDialog(QDialog):
                 text=True,
                 timeout=3,
             )
-
             ip_match = re.search(r"(\d{1,3}\.){3}\d{1,3}", result.stdout)
             if ip_match:
                 return ip_match.group(0)
-
             return None
         except Exception as e:
             self.logger.log_error(
@@ -15198,17 +14612,18 @@ class ConfigDialog(QDialog):
         """Löst DNS-Namen auf."""
         try:
             result = subprocess.run(
-                ["dig", "+short", dns_name], capture_output=True, text=True, timeout=2
+                ["dig", "+short", dns_name],
+                capture_output=True, text=True, timeout=2,
             )
-
             lines = result.stdout.splitlines()
             for line in lines:
                 if re.match(r"(\d{1,3}\.){3}\d{1,3}", line.strip()):
                     return line.strip()
-
             return None
         except Exception as e:
-            self.logger.log_error("DNS-Auflösung fehlgeschlagen", f"{dns_name}: {e}", e)
+            self.logger.log_error(
+                "DNS-Auflösung fehlgeschlagen", f"{dns_name}: {e}", e
+            )
             return None
 
     def _find_synology_ip_in_arp(self):
@@ -15219,15 +14634,8 @@ class ConfigDialog(QDialog):
             )
 
             synology_ouis = [
-                "00:11:32",
-                "00:17:42",
-                "00:19:99",
-                "00:25:90",
-                "00:26:09",
-                "00:26:2C",
-                "00:50:8B",
-                "00:0C:29",
-                "00:1B:21",
+                "00:11:32", "00:17:42", "00:19:99", "00:25:90", "00:26:09",
+                "00:26:2C", "00:50:8B", "00:0C:29", "00:1B:21",
             ]
 
             for line in result.stdout.splitlines():
@@ -15241,7 +14649,6 @@ class ConfigDialog(QDialog):
                             ip_match = re.search(r"(\d{1,3}\.){3}\d{1,3}", line)
                             if ip_match:
                                 return ip_match.group(0)
-
             return None
         except Exception as e:
             self.logger.log_error("ARP-Suche fehlgeschlagen", str(e), e)
@@ -15264,15 +14671,8 @@ class ConfigDialog(QDialog):
             QApplication.processEvents()
 
             synology_ouis = [
-                "00:11:32",
-                "00:17:42",
-                "00:19:99",
-                "00:25:90",
-                "00:26:09",
-                "00:26:2C",
-                "00:50:8B",
-                "00:0C:29",
-                "00:1B:21",
+                "00:11:32", "00:17:42", "00:19:99", "00:25:90", "00:26:09",
+                "00:26:2C", "00:50:8B", "00:0C:29", "00:1B:21",
             ]
 
             for i in range(1, 51):
@@ -15283,7 +14683,8 @@ class ConfigDialog(QDialog):
                 ip = f"{base_ip}.{i}"
 
                 result = subprocess.run(
-                    ["ping", "-c", "1", "-t", "1", ip], capture_output=True, timeout=1
+                    ["ping", "-c", "1", "-t", "1", ip],
+                    capture_output=True, timeout=1,
                 )
 
                 if result.returncode == 0:
@@ -15292,21 +14693,26 @@ class ConfigDialog(QDialog):
                         mac_upper = mac.upper()
                         for oui in synology_ouis:
                             if mac_upper.startswith(oui):
-                                self.status_label.setText(f"✅ Synology gefunden: {ip}")
+                                self.status_label.setText(
+                                    f"✅ Synology gefunden: {ip}"
+                                )
                                 return ip
 
                     try:
                         result = subprocess.run(
-                            ["host", ip], capture_output=True, text=True, timeout=1
+                            ["host", ip],
+                            capture_output=True, text=True, timeout=1,
                         )
                         if result.returncode == 0:
-                            hostname = result.stdout.strip().split()[-1].rstrip(".")
+                            hostname = (
+                                result.stdout.strip().split()[-1].rstrip(".")
+                            )
                             if hostname and (
                                 "synology" in hostname.lower()
                                 or "nas" in hostname.lower()
                             ):
                                 return ip
-                    except:
+                    except Exception:
                         pass
 
             return None
@@ -15320,15 +14726,15 @@ class ConfigDialog(QDialog):
             result = subprocess.run(
                 ["arp", "-a", ip], capture_output=True, text=True, timeout=2
             )
-
             mac_match = re.search(
-                r"([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})", result.stdout, re.IGNORECASE
+                r"([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})",
+                result.stdout,
+                re.IGNORECASE,
             )
             if mac_match:
                 return mac_match.group(0)
-
             return None
-        except:
+        except Exception:
             return None
 
     def _get_current_ip(self):
@@ -15343,7 +14749,6 @@ class ConfigDialog(QDialog):
             ip = result.stdout.strip()
             if ip and re.match(r"(\d{1,3}\.){3}\d{1,3}", ip):
                 return ip
-
             return None
         except Exception as e:
             self.logger.log_error("IP-Ermittlung fehlgeschlagen", str(e), e)
@@ -15351,8 +14756,6 @@ class ConfigDialog(QDialog):
 
     def validate_ip(self, ip):
         """Prüft, ob die IP-Adresse ein gültiges IPv4-Format hat."""
-        import re
-
         pattern = re.compile(r"^(\d{1,3}\.){3}\d{1,3}$")
         if not pattern.match(ip):
             return False
@@ -15363,15 +14766,10 @@ class ConfigDialog(QDialog):
         return True
 
     def open_json_folder(self):
-        """Öffnet den Ordner der JSON-Konfigurationsdatei im Finder. Erstellt den Ordner falls nötig."""
-        path = (
-            self.config.get_json_path()
-        )  # z.B. /Users/macbinh/Library/Application Support/AnyNasPy/anynaspy_config.json
-        folder = os.path.dirname(
-            path
-        )  # /Users/macbinh/Library/Application Support/AnyNasPy
+        """Öffnet den Ordner der JSON-Konfigurationsdatei im Finder."""
+        path = self.config.get_json_path()
+        folder = os.path.dirname(path)
 
-        # Ordner erstellen falls nicht vorhanden
         if not os.path.exists(folder):
             try:
                 os.makedirs(folder, exist_ok=True)
@@ -15389,7 +14787,6 @@ class ConfigDialog(QDialog):
                 )
                 return
 
-        # Ordner im Finder öffnen
         subprocess.run(["open", folder])
         if hasattr(self, "logger"):
             self.logger.log_action("JSON-Ordner geöffnet", folder)
@@ -15433,12 +14830,11 @@ class ConfigDialog(QDialog):
             )
 
     def open_ssh_key_path(self):
-        """Öffnet einen Dateidialog zum Auswählen des SSH-Keys oder den Ordner."""
+        """Öffnet einen Dateidialog zum Auswählen des SSH-Keys."""
         current_path = self.ssh_key_edit.text().strip()
         if not current_path:
             current_path = os.path.expanduser("~/.ssh/id_rsa")
 
-        # Datei auswählen
         file_path, _ = QFileDialog.getOpenFileName(
             self,
             tr("config_ssh_select"),
@@ -15447,12 +14843,12 @@ class ConfigDialog(QDialog):
                 if os.path.exists(current_path)
                 else os.path.expanduser("~")
             ),
-            "Alle Dateien (*);;SSH-Key Dateien (*.pem *.key *.pub);;Privater Key (id_rsa, id_ed25519, id_ecdsa)",
+            "Alle Dateien (*);;SSH-Key Dateien (*.pem *.key *.pub);;"
+            "Privater Key (id_rsa, id_ed25519, id_ecdsa)",
         )
         if file_path:
             self.ssh_key_edit.setText(file_path)
         else:
-            # Falls abgebrochen, öffne den Ordner im Finder
             folder = (
                 os.path.dirname(current_path)
                 if os.path.exists(current_path)
@@ -15484,15 +14880,15 @@ class ConfigDialog(QDialog):
                 self,
                 tr("ssh_key_create_title"),
                 tr("ssh_key_create_existing").format(base_name),
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
             )
-            if reply == QMessageBox.No:
+            if reply == QMessageBox.StandardButton.No:
                 new_name, ok = QInputDialog.getText(
                     self,
                     tr("ssh_key_create_title"),
                     tr("ssh_key_enter_name"),
-                    QLineEdit.Normal,
+                    QLineEdit.EchoMode.Normal,
                     "anynaspy_rsa_2",
                 )
                 if ok and new_name.strip():
@@ -15521,7 +14917,7 @@ class ConfigDialog(QDialog):
             self,
             tr("ssh_key_create_title"),
             tr("ssh_key_create_comment"),
-            QLineEdit.Normal,
+            QLineEdit.EchoMode.Normal,
             tr("ssh_key_create_comment_default").format(
                 datetime.now().strftime("%Y%m%d")
             ),
@@ -15536,16 +14932,16 @@ class ConfigDialog(QDialog):
             self,
             tr("ssh_key_passphrase_title"),
             tr("ssh_key_passphrase_question"),
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
         )
 
-        if use_passphrase == QMessageBox.Yes:
+        if use_passphrase == QMessageBox.StandardButton.Yes:
             passphrase, ok = QInputDialog.getText(
                 self,
                 tr("ssh_key_passphrase_enter"),
                 tr("ssh_key_passphrase_label"),
-                QLineEdit.Password,
+                QLineEdit.EchoMode.Password,
                 "",
             )
             if not ok:
@@ -15555,10 +14951,10 @@ class ConfigDialog(QDialog):
                     self,
                     tr("ssh_key_passphrase_none"),
                     tr("ssh_key_passphrase_none_question"),
-                    QMessageBox.Yes | QMessageBox.No,
-                    QMessageBox.Yes,
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.Yes,
                 )
-                if reply == QMessageBox.No:
+                if reply == QMessageBox.StandardButton.No:
                     return
                 passphrase = ""
             else:
@@ -15573,7 +14969,7 @@ class ConfigDialog(QDialog):
                     self,
                     tr("ssh_key_passphrase_confirm"),
                     tr("ssh_key_passphrase_confirm_label"),
-                    QLineEdit.Password,
+                    QLineEdit.EchoMode.Password,
                     "",
                 )
                 if not ok:
@@ -15591,15 +14987,8 @@ class ConfigDialog(QDialog):
             QApplication.processEvents()
 
             cmd = [
-                "ssh-keygen",
-                "-t",
-                "rsa",
-                "-b",
-                "4096",
-                "-C",
-                comment,
-                "-f",
-                private_key,
+                "ssh-keygen", "-t", "rsa", "-b", "4096",
+                "-C", comment, "-f", private_key,
             ]
             if passphrase:
                 cmd.extend(["-N", passphrase])
@@ -15639,7 +15028,7 @@ class ConfigDialog(QDialog):
                         ["ssh-add", private_key], capture_output=True, timeout=5
                     )
                     self.logger.log_action("SSH-Key zum Agent hinzugefügt", private_key)
-                except:
+                except Exception:
                     pass
 
                 self.logger.log_action("SSH-Key-Paar erstellt", private_key)
@@ -15666,37 +15055,24 @@ class ConfigDialog(QDialog):
             self.logger.log_error("Fehler bei SSH-Key-Erstellung", str(e), e)
             self.status_label.setText(f"❌ {str(e)[:50]}")
 
-    """Notlösung wenn NAS Shutdown nicht mehr funktioniert:
-        falls einmal der ssh key nicht mehr akzeptiert wird hilf u.U. folgendes im Terminal:
-        # 1. Prüfen ob SSH-Key existiert und korrekte Berechtigungen hat
-        ls -la ~/.ssh/id_rsa
-        # Sollte sein: -rw------- (600)
-
-        # 2. Prüfen ob der Key im SSH-Agent geladen ist
-        # Sollte den Fingerprint des Keys anzeigen
-        ssh-add -l
-
-        # falls nicht
-        # 3. SSH-Key zum SSH-Agent hinzufügen
-        ssh-add ~/.ssh/id_rsa
-
-        # 4. Prüfen ob der Key jetzt geladen ist
-        ssh-add -l
-        # Sollte jetzt den Fingerprint des Keys anzeigen
-    """
-
     def _msgbox_question(self, title: str, text: str,
                          default_no: bool = True) -> bool:
         """Übersetzte Ja/Nein-MessageBox (Dialog-Variante)."""
         msg = QMessageBox(self)
         msg.setWindowTitle(title)
-        msg.setIcon(QMessageBox.Question)
+        msg.setIcon(QMessageBox.Icon.Question)
         msg.setText(text)
-        msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
-        msg.setDefaultButton(QMessageBox.No if default_no else QMessageBox.Yes)
-        msg.button(QMessageBox.Yes).setText(tr("btn_yes"))
-        msg.button(QMessageBox.No).setText(tr("btn_no"))
-        return msg.exec_() == QMessageBox.Yes
+        msg.setStandardButtons(
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        )
+        msg.setDefaultButton(
+            QMessageBox.StandardButton.No
+            if default_no
+            else QMessageBox.StandardButton.Yes
+        )
+        msg.button(QMessageBox.StandardButton.Yes).setText(tr("btn_yes"))
+        msg.button(QMessageBox.StandardButton.No).setText(tr("btn_no"))
+        return msg.exec() == QMessageBox.StandardButton.Yes
 
 
 # =======================================
@@ -15729,7 +15105,6 @@ class ProfileDialog(QDialog):
         self.setWindowTitle(tr("config_tab_profiles"))
         self.setFixedSize(700, 550)
 
-        # Stylesheet erweitert – dunkelblaue Buttons
         self.setStyleSheet("""
             QDialog, QWidget {
                 background-color: #000000;
@@ -15794,7 +15169,6 @@ class ProfileDialog(QDialog):
             QPushButton#btn_delete:hover {
                 background-color: #b71c1c;
             }
-            /* Dunkelblaue Buttons für Aktivieren, Umbenennen, Duplizieren */
             QPushButton#btn_activate,
             QPushButton#btn_rename,
             QPushButton#btn_duplicate {
@@ -15843,12 +15217,12 @@ class ProfileDialog(QDialog):
         header_label.setStyleSheet(
             "font-size: 18px; font-weight: bold; color: #ffffff;"
         )
-        header_label.setAlignment(Qt.AlignCenter)
+        header_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         main_layout.addWidget(header_label)
 
-        splitter = QSplitter(Qt.Horizontal)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
 
-        # --- Linke Seite: Profil-Liste (30%) ---
+        # Linke Seite: Profil-Liste
         left_widget = QWidget()
         left_layout = QVBoxLayout(left_widget)
         left_layout.setContentsMargins(0, 0, 5, 0)
@@ -15858,7 +15232,9 @@ class ProfileDialog(QDialog):
         left_layout.addWidget(list_label)
 
         self.profile_list = QListWidget()
-        self.profile_list.setSelectionMode(QListWidget.SingleSelection)
+        self.profile_list.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection
+        )
         self.profile_list.itemSelectionChanged.connect(self.on_profile_selected)
         left_layout.addWidget(self.profile_list)
 
@@ -15878,12 +15254,11 @@ class ProfileDialog(QDialog):
 
         splitter.addWidget(left_widget)
 
-        # --- Rechte Seite: Profil-Details (70%) ---
+        # Rechte Seite: Profil-Details
         right_widget = QWidget()
         right_layout = QVBoxLayout(right_widget)
         right_layout.setContentsMargins(10, 0, 0, 0)
 
-        # Name-Zeile (Label + Edit)
         name_line = QHBoxLayout()
         name_label = QLabel(tr("config_profile_name"))
         name_label.setStyleSheet("color: #cccccc; min-width: 80px;")
@@ -15895,53 +15270,52 @@ class ProfileDialog(QDialog):
         name_line.addWidget(self.name_edit)
         right_layout.addLayout(name_line)
 
-        # Container für Buttons + Active-Label (gleiche Breite)
         button_container = QWidget()
         button_layout = QVBoxLayout(button_container)
         button_layout.setContentsMargins(0, 0, 0, 0)
         button_layout.setSpacing(8)
 
-        # Rename-Button
         self.btn_rename = QPushButton(tr("config_profile_rename"))
         self.btn_rename.setObjectName("btn_rename")
         self.btn_rename.clicked.connect(self.rename_profile)
         self.btn_rename.setEnabled(False)
-        self.btn_rename.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.btn_rename.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
         button_layout.addWidget(self.btn_rename)
 
         button_layout.addSpacing(5)
 
-        # Aktiver Status (Label)
         self.active_label = QLabel(tr("config_profile_active"))
         self.active_label.setObjectName("active_label")
         button_layout.addWidget(self.active_label)
 
-        # Activate-Button
         self.btn_activate = QPushButton(tr("config_profile_set_active"))
         self.btn_activate.setObjectName("btn_activate")
         self.btn_activate.clicked.connect(self.activate_profile)
         self.btn_activate.setEnabled(False)
-        self.btn_activate.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.btn_activate.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
         button_layout.addWidget(self.btn_activate)
 
-        # Duplicate-Button
         self.btn_duplicate = QPushButton(tr("config_profile_duplicate"))
         self.btn_duplicate.setObjectName("btn_duplicate")
         self.btn_duplicate.clicked.connect(self.duplicate_profile)
         self.btn_duplicate.setEnabled(False)
-        self.btn_duplicate.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.btn_duplicate.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
         button_layout.addWidget(self.btn_duplicate)
 
         right_layout.addWidget(button_container)
 
-        # Separator
         line = QFrame()
-        line.setFrameShape(QFrame.HLine)
-        line.setFrameShadow(QFrame.Sunken)
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setFrameShadow(QFrame.Shadow.Sunken)
         line.setStyleSheet("background-color: #333;")
         right_layout.addWidget(line)
 
-        # Hinweis
         hint_label = QLabel(
             "💡 Tipp: Änderungen an den Servereinstellungen werden automatisch "
             "im aktiven Profil gespeichert."
@@ -15957,13 +15331,11 @@ class ProfileDialog(QDialog):
 
         main_layout.addWidget(splitter)
 
-        # Status
         self.status_label = QLabel("")
         self.status_label.setObjectName("status_label")
-        self.status_label.setAlignment(Qt.AlignCenter)
+        self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         main_layout.addWidget(self.status_label)
 
-        # Schließen-Button
         button_layout_close = QHBoxLayout()
         button_layout_close.addStretch()
         close_btn = QPushButton(tr("btn_cancel"))
@@ -15972,7 +15344,6 @@ class ProfileDialog(QDialog):
         button_layout_close.addWidget(close_btn)
         main_layout.addLayout(button_layout_close)
 
-        # Dialog zentrieren
         parent = self.parent()
         if parent and isinstance(parent, QWidget):
             self.move(
@@ -15989,7 +15360,6 @@ class ProfileDialog(QDialog):
         self.btn_activate.setText(tr("config_profile_set_active"))
         self.btn_duplicate.setText(tr("config_profile_duplicate"))
         self.active_label.setText(tr("config_profile_active"))
-        # Liste neu laden für aktualisierte Texte
         self.load_profiles()
 
     def load_profiles(self):
@@ -15999,23 +15369,19 @@ class ProfileDialog(QDialog):
 
         all_profiles = self.profile_manager.get_profile_list()
 
-        # Trenne aktives und inaktive
         active = [p for p in all_profiles if p.get("is_active")]
         inactive = [p for p in all_profiles if not p.get("is_active")]
-
-        # Sortiere inaktive alphabetisch
         inactive.sort(key=lambda p: p["name"].lower())
 
-        # Kombinieren
         sorted_profiles = active + inactive
 
         for profile_info in sorted_profiles:
             item = QListWidgetItem(profile_info["name"])
-            item.setData(Qt.UserRole, profile_info["id"])
+            item.setData(Qt.ItemDataRole.UserRole, profile_info["id"])
 
             if profile_info["is_active"]:
-                item.setData(Qt.UserRole + 1, True)
-                item.setBackground(Qt.darkGreen)
+                item.setData(Qt.ItemDataRole.UserRole + 1, True)
+                item.setBackground(Qt.GlobalColor.darkGreen)
                 item.setText(f"⭐ {profile_info['name']}")
 
             self.profile_list.addItem(item)
@@ -16046,7 +15412,7 @@ class ProfileDialog(QDialog):
             self._current_profile_id = None
             return
 
-        profile_id = current_item.data(Qt.UserRole)
+        profile_id = current_item.data(Qt.ItemDataRole.UserRole)
         if not profile_id:
             return
 
@@ -16060,7 +15426,6 @@ class ProfileDialog(QDialog):
         self.btn_duplicate.setEnabled(True)
         self.btn_delete.setEnabled(len(self.profile_manager.profiles) > 1)
 
-        # Activate-Button aktivieren, wenn nicht bereits aktiv
         is_active = profile.id == self.profile_manager.active_profile_id
         self.btn_activate.setEnabled(not is_active)
 
@@ -16081,7 +15446,7 @@ class ProfileDialog(QDialog):
         )
         self.btn_rename.setEnabled(has_selection)
         self.btn_activate.setEnabled(has_selection)
-        self.btn_duplicate.setEnabled(has_selection)  # NEU: Kopieren-Button aktivieren
+        self.btn_duplicate.setEnabled(has_selection)
 
     def on_name_changed(self, text):
         """Wird aufgerufen, wenn der Profilname geändert wird."""
@@ -16095,7 +15460,7 @@ class ProfileDialog(QDialog):
             self,
             tr("config_profile_new"),
             tr("config_profile_name"),
-            QLineEdit.Normal,
+            QLineEdit.EchoMode.Normal,
             f"NAS-{len(self.profile_manager.profiles) + 1:02d}",
         )
 
@@ -16106,7 +15471,8 @@ class ProfileDialog(QDialog):
 
         if self.profile_manager.get_profile_by_name(name):
             QMessageBox.warning(
-                self, tr("config_profile_new"), tr("profile_name_exists").format(name)
+                self, tr("config_profile_new"),
+                tr("profile_name_exists").format(name),
             )
             return
 
@@ -16136,11 +15502,13 @@ class ProfileDialog(QDialog):
             self.load_profiles()
             for i in range(self.profile_list.count()):
                 item = self.profile_list.item(i)
-                if item.data(Qt.UserRole) == new_profile.id:
+                if item.data(Qt.ItemDataRole.UserRole) == new_profile.id:
                     self.profile_list.setCurrentRow(i)
                     break
 
-            self.status_label.setText(tr("config_profile_created").format(name))
+            self.status_label.setText(
+                tr("config_profile_created").format(name)
+            )
             self.status_label.setStyleSheet("color: #4CAF50;")
             self.logger.log_action("Profil erstellt", name)
         else:
@@ -16154,7 +15522,7 @@ class ProfileDialog(QDialog):
             return
 
         profile_name = current_item.text().replace("⭐ ", "")
-        profile_id = current_item.data(Qt.UserRole)
+        profile_id = current_item.data(Qt.ItemDataRole.UserRole)
 
         if len(self.profile_manager.profiles) <= 1:
             QMessageBox.warning(
@@ -16174,7 +15542,6 @@ class ProfileDialog(QDialog):
                 self.status_label.setStyleSheet("color: #FF6B00;")
                 self.logger.log_action("Profil gelöscht", profile_name)
 
-                # ⭐ Parent informieren
                 if self.parent_app and hasattr(
                     self.parent_app, "reload_after_profile_change"
                 ):
@@ -16212,15 +15579,18 @@ class ProfileDialog(QDialog):
             self.load_profiles()
             for i in range(self.profile_list.count()):
                 item = self.profile_list.item(i)
-                if item.data(Qt.UserRole) == self._current_profile_id:
+                if item.data(Qt.ItemDataRole.UserRole) == self._current_profile_id:
                     self.profile_list.setCurrentRow(i)
                     break
 
-            self.status_label.setText(tr("config_profile_renamed").format(new_name))
+            self.status_label.setText(
+                tr("config_profile_renamed").format(new_name)
+            )
             self.status_label.setStyleSheet("color: #4CAF50;")
-            self.logger.log_action("Profil umbenannt", f"{old_name} -> {new_name}")
+            self.logger.log_action(
+                "Profil umbenannt", f"{old_name} -> {new_name}"
+            )
 
-            # ⭐ Parent informieren
             if self.parent_app:
                 if hasattr(self.parent_app, "reload_after_profile_change"):
                     self.parent_app.reload_after_profile_change()
@@ -16251,7 +15621,7 @@ class ProfileDialog(QDialog):
             self,
             tr("config_profile_duplicate"),
             tr("config_profile_duplicate_name"),
-            QLineEdit.Normal,
+            QLineEdit.EchoMode.Normal,
             suggested,
         )
 
@@ -16275,7 +15645,7 @@ class ProfileDialog(QDialog):
             self.load_profiles()
             for i in range(self.profile_list.count()):
                 item = self.profile_list.item(i)
-                if item.data(Qt.UserRole) == new_profile.id:
+                if item.data(Qt.ItemDataRole.UserRole) == new_profile.id:
                     self.profile_list.setCurrentRow(i)
                     break
 
@@ -16283,7 +15653,9 @@ class ProfileDialog(QDialog):
                 tr("config_profile_duplicated").format(old_name, new_name)
             )
             self.status_label.setStyleSheet("color: #4CAF50;")
-            self.logger.log_action("Profil dupliziert", f"{old_name} -> {new_name}")
+            self.logger.log_action(
+                "Profil dupliziert", f"{old_name} -> {new_name}"
+            )
         else:
             self.status_label.setText(tr("config_profile_duplicate_failed"))
             self.status_label.setStyleSheet("color: #FF0000;")
@@ -16303,10 +15675,9 @@ class ProfileDialog(QDialog):
 
         if self.profile_manager.set_active_profile(self._current_profile_id):
             self.load_profiles()
-            # Ausgewähltes Profil markieren
             for i in range(self.profile_list.count()):
                 item = self.profile_list.item(i)
-                if item.data(Qt.UserRole) == self._current_profile_id:
+                if item.data(Qt.ItemDataRole.UserRole) == self._current_profile_id:
                     self.profile_list.setCurrentRow(i)
                     break
 
@@ -16316,25 +15687,15 @@ class ProfileDialog(QDialog):
             self.status_label.setStyleSheet("color: #4CAF50;")
             self.logger.log_action("Profil aktiviert", profile.name)
 
-            # ─── Parent aktualisieren ───
-            # Der Parent kann der ConfigDialog (eingebettet) ODER
-            # AnyNasPy (eigenständiger Dialog) sein.
             if self.parent_app:
-                # Fall 1: ConfigDialog (eingebettet als Tab)
                 if hasattr(self.parent_app, "reload_after_profile_change"):
                     self.parent_app.reload_after_profile_change()
                     self.logger.log_action(
                         "ConfigDialog über Profilwechsel informiert"
                     )
 
-                # Fall 2: AnyNasPy (eigenständiger Dialog)
                 if hasattr(self.parent_app, "refresh_ui"):
                     self.parent_app.refresh_ui()
-                if hasattr(self.parent_app, "say_message"):
-                    self.parent_app.say_message(
-                        tr("say_profile_changed").format(profile.name)
-                    )
-                self.parent_app.refresh_ui()
                 if hasattr(self.parent_app, "say_message"):
                     self.parent_app.say_message(
                         tr("say_profile_changed").format(profile.name)
@@ -16348,13 +15709,19 @@ class ProfileDialog(QDialog):
         """Übersetzte Ja/Nein-MessageBox (Profil-Dialog)."""
         msg = QMessageBox(self)
         msg.setWindowTitle(title)
-        msg.setIcon(QMessageBox.Question)
+        msg.setIcon(QMessageBox.Icon.Question)
         msg.setText(text)
-        msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
-        msg.setDefaultButton(QMessageBox.No if default_no else QMessageBox.Yes)
-        msg.button(QMessageBox.Yes).setText(tr("btn_yes"))
-        msg.button(QMessageBox.No).setText(tr("btn_no"))
-        return msg.exec_() == QMessageBox.Yes
+        msg.setStandardButtons(
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        )
+        msg.setDefaultButton(
+            QMessageBox.StandardButton.No
+            if default_no
+            else QMessageBox.StandardButton.Yes
+        )
+        msg.button(QMessageBox.StandardButton.Yes).setText(tr("btn_yes"))
+        msg.button(QMessageBox.StandardButton.No).setText(tr("btn_no"))
+        return msg.exec() == QMessageBox.StandardButton.Yes
 
     def closeEvent(self, event):
         """Entfernt den Listener beim Schließen."""
@@ -16370,10 +15737,14 @@ class ProfileDialog(QDialog):
 class VersionManager:
     """Verwaltet die Versionsprüfung und Updates."""
 
-    CURRENT_VERSION = "2.3.0"
-    GITHUB_API_URL = "https://api.github.com/repos/BinhDiez/AnyNasPy----Synology-NAS-Management-Tool/releases/latest"
+    CURRENT_VERSION = "2.4.0"
+    GITHUB_API_URL = (
+        "https://api.github.com/repos/BinhDiez/"
+        "AnyNasPy----Synology-NAS-Management-Tool/releases/latest"
+    )
     GITHUB_RELEASES_URL = (
-        "https://github.com/BinhDiez/AnyNasPy----Synology-NAS-Management-Tool/releases"
+        "https://github.com/BinhDiez/"
+        "AnyNasPy----Synology-NAS-Management-Tool/releases"
     )
 
     @staticmethod
@@ -16387,7 +15758,6 @@ class VersionManager:
             None  → Fehler (keine Internetverbindung, GitHub nicht erreichbar, ...)
         """
         try:
-            # Verbesserte Internetprüfung
             if not VersionManager._has_internet_connection():
                 if show_no_update:
                     QMessageBox.information(
@@ -16396,7 +15766,6 @@ class VersionManager:
                         "Es konnte keine Verbindung zum Internet hergestellt werden.\n"
                         "Bitte überprüfen Sie Ihre Netzwerkverbindung.",
                     )
-                # Fehler: Netzwerk offline → None
                 return None
 
             latest_version, release_url, release_notes = (
@@ -16407,10 +15776,10 @@ class VersionManager:
                     QMessageBox.warning(
                         parent,
                         "Fehler bei der Versionsprüfung",
-                        "Die Versionsinformationen konnten nicht von GitHub geladen werden.\n"
+                        "Die Versionsinformationen konnten nicht von GitHub "
+                        "geladen werden.\n"
                         "Bitte versuchen Sie es später erneut.",
                     )
-                # Fehler: API-Antwort fehlerhaft → None
                 return None
 
             current = VersionManager._parse_version(
@@ -16419,11 +15788,10 @@ class VersionManager:
             latest = VersionManager._parse_version(latest_version)
 
             if latest > current:
-                # Update verfügbar
                 msg = QMessageBox(parent)
                 msg.setWindowTitle("Update verfügbar!")
-                msg.setIcon(QMessageBox.Information)
-                message = f"<h2>Neue Version verfügbar!</h2>"
+                msg.setIcon(QMessageBox.Icon.Information)
+                message = "<h2>Neue Version verfügbar!</h2>"
                 message += (
                     f"<p><b>Aktuelle Version:</b> "
                     f"{VersionManager.CURRENT_VERSION}</p>"
@@ -16432,25 +15800,28 @@ class VersionManager:
                 if release_notes:
                     if len(release_notes) > 500:
                         release_notes = release_notes[:500] + "..."
-                    message += f"<p><b>Release Notes:</b></p>"
+                    message += "<p><b>Release Notes:</b></p>"
                     message += (
                         f"<p style='background-color:#1a1a1a; padding:10px; "
                         f"border-radius:5px;'>{release_notes}</p>"
                     )
-                message += f"<p>Möchten Sie zur Download-Seite wechseln?</p>"
+                message += "<p>Möchten Sie zur Download-Seite wechseln?</p>"
                 msg.setText(message)
-                msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
-                msg.setDefaultButton(QMessageBox.Yes)
-                msg.button(QMessageBox.Yes).setText("Zur Download-Seite")
-                msg.button(QMessageBox.No).setText("Später")
+                msg.setStandardButtons(
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                )
+                msg.setDefaultButton(QMessageBox.StandardButton.Yes)
+                msg.button(QMessageBox.StandardButton.Yes).setText(
+                    "Zur Download-Seite"
+                )
+                msg.button(QMessageBox.StandardButton.No).setText("Später")
 
-                if msg.exec_() == QMessageBox.Yes:
+                # FIX: exec_() → exec()
+                if msg.exec() == QMessageBox.StandardButton.Yes:
                     QDesktopServices.openUrl(QUrl(release_url))
 
-                # Update verfügbar → True
                 return True
             else:
-                # Kein Update nötig
                 if show_no_update:
                     QMessageBox.information(
                         parent,
@@ -16458,7 +15829,6 @@ class VersionManager:
                         f"Sie verwenden bereits die neueste Version "
                         f"{VersionManager.CURRENT_VERSION}.",
                     )
-                # Aktuelle Version → False
                 return False
 
         except Exception as e:
@@ -16469,21 +15839,19 @@ class VersionManager:
                     "Fehler bei der Versionsprüfung",
                     f"Es ist ein Fehler aufgetreten:\n{str(e)}",
                 )
-            # Exception → None
             return None
 
     @staticmethod
     def _has_internet_connection():
         """Prüft Internetverbindung über Socket (zuverlässiger)."""
         try:
-            # Versuche Verbindung zu GitHub auf Port 443 (HTTPS) oder 80
             socket.create_connection(("github.com", 443), timeout=5)
             return True
-        except:
+        except Exception:
             try:
                 socket.create_connection(("github.com", 80), timeout=5)
                 return True
-            except:
+            except Exception:
                 return False
 
     @staticmethod
@@ -16501,7 +15869,9 @@ class VersionManager:
                     version = version[2:]
                 elif version.startswith("v"):
                     version = version[1:]
-                release_url = data.get("html_url", VersionManager.GITHUB_RELEASES_URL)
+                release_url = data.get(
+                    "html_url", VersionManager.GITHUB_RELEASES_URL
+                )
                 release_notes = data.get("body", "")
                 return version, release_url, release_notes
         except Exception as e:
@@ -16521,7 +15891,7 @@ class VersionManager:
             minor = int(parts[1]) if len(parts) > 1 else 0
             patch = int(parts[2]) if len(parts) > 2 else 0
             return (major, minor, patch)
-        except:
+        except Exception:
             return (0, 0, 0)
 
 
@@ -16542,8 +15912,7 @@ class InfoDialog(QDialog):
         super().__init__(parent)
         LANG.add_listener(self.update_ui_language)
         self.setWindowTitle(tr("info_title"))
-        self.setFixedSize(500, 600)  # Höhe etwas erhöht für Header
-
+        self.setFixedSize(500, 600)
         self.setModal(True)
 
         self.setStyleSheet("""
@@ -16619,16 +15988,12 @@ class InfoDialog(QDialog):
         main_layout.setSpacing(15)
         main_layout.setContentsMargins(20, 20, 20, 20)
 
-        # ==========================================
-        # HEADER mit Logo, Titel und Icon (wie Hauptfenster)
-        # ==========================================
-
+        # Header mit Logo, Titel und Icon
         header_layout = QHBoxLayout()
         header_layout.setSpacing(10)
 
         script_dir = os.path.dirname(os.path.abspath(__file__))
 
-        # Linkes Logo (BinhDiez.png)
         logo_path = os.path.join(script_dir, "BinhDiez.png")
         if os.path.exists(logo_path):
             try:
@@ -16637,23 +16002,27 @@ class InfoDialog(QDialog):
                     logo_label = QLabel()
                     logo_label.setPixmap(
                         pixmap.scaled(
-                            80, 80, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                            80, 80,
+                            Qt.AspectRatioMode.KeepAspectRatio,
+                            Qt.TransformationMode.SmoothTransformation,
                         )
                     )
-                    logo_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+                    logo_label.setAlignment(
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                    )
                     header_layout.addStretch()
                     header_layout.addWidget(logo_label)
                     header_layout.addStretch()
-            except:
+            except Exception:
                 pass
 
-        # Titel in der Mitte
         title_label = QLabel("AnyNasPy")
-        title_label.setStyleSheet("font-size: 20px; font-weight: bold; color: #ffffff;")
-        title_label.setAlignment(Qt.AlignCenter)
+        title_label.setStyleSheet(
+            "font-size: 20px; font-weight: bold; color: #ffffff;"
+        )
+        title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         header_layout.addWidget(title_label)
 
-        # Rechtes Icon (AnyNasPy.png)
         icon_path = os.path.join(script_dir, "AnyNasPy.png")
         if os.path.exists(icon_path):
             try:
@@ -16662,34 +16031,34 @@ class InfoDialog(QDialog):
                     icon_label = QLabel()
                     icon_label.setPixmap(
                         pixmap.scaled(
-                            60, 60, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                            60, 60,
+                            Qt.AspectRatioMode.KeepAspectRatio,
+                            Qt.TransformationMode.SmoothTransformation,
                         )
                     )
-                    icon_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                    icon_label.setAlignment(
+                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+                    )
                     header_layout.addStretch()
                     header_layout.addWidget(icon_label)
                     header_layout.addStretch()
-            except:
+            except Exception:
                 pass
 
         main_layout.addLayout(header_layout)
 
-        # Untertitel (wie im Hauptfenster)
         subtitle_label = QLabel("Universal NAS Management Tool")
         subtitle_label.setObjectName("subtitle_label")
-        subtitle_label.setAlignment(Qt.AlignCenter)
+        subtitle_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         main_layout.addWidget(subtitle_label)
 
-        # Trennlinie
         line = QFrame()
-        line.setFrameShape(QFrame.HLine)
-        line.setFrameShadow(QFrame.Sunken)
+        line.setFrameShape(QFrame.Shape.HLine)
+        line.setFrameShadow(QFrame.Shadow.Sunken)
         line.setStyleSheet("background-color: #333;")
         main_layout.addWidget(line)
 
-        # ==========================================
         # Scrollbereich mit Inhalt
-        # ==========================================
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
         scroll_widget = QWidget()
@@ -16709,9 +16078,7 @@ class InfoDialog(QDialog):
         scroll_area.setWidget(scroll_widget)
         main_layout.addWidget(scroll_area)
 
-        # ==========================================
         # Buttons (Update prüfen + Schließen)
-        # ==========================================
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
 
@@ -16727,20 +16094,16 @@ class InfoDialog(QDialog):
 
         main_layout.addLayout(btn_layout)
 
-        # Dialog zentrieren
         parent_widget = self.parent()
         if parent_widget and isinstance(parent_widget, QWidget):
             self.move(
                 parent_widget.x() + (parent_widget.width() - self.width()) // 2,
-                parent_widget.y() + (parent_widget.height() - self.height()) // 2,
+                parent_widget.y()
+                + (parent_widget.height() - self.height()) // 2,
             )
 
-    # ------------------------------------------------
-    # Hilfsmethoden mit EINGERÜCKTEN mehrzeiligen Strings
-    # ---------------------------------------------------
-
     def _get_license_text(self):
-        """Gibt den Lizenztext zurück (String ist eingerückt!)."""
+        """Gibt den Lizenztext zurück."""
         return textwrap.dedent("""\
             MIT License
 
@@ -16766,7 +16129,7 @@ class InfoDialog(QDialog):
         """)
 
     def _get_impressum_text(self):
-        """Gibt den Impressumstext zurück (String ist eingerückt!)."""
+        """Gibt den Impressumstext zurück."""
         return textwrap.dedent(f"""\
             AnyNasPy - Universal NAS Management Tool
 
@@ -16774,31 +16137,42 @@ class InfoDialog(QDialog):
             Kontakt: {self.CONTACT}
             Version: {self.VERSION}
 
-            Dieses Tool dient der Verwaltung von Synology NAS-Servern
+            Dieses Tool dient der Verwaltung von NAS-Servern
             und wird unter der MIT License vertrieben.
 
             Die Nutzung erfolgt auf eigene Verantwortung.
         """)
 
-    def _get_pyqt5_license_text(self):
-        """Gibt den PyQt5-Lizenzhinweis zurück (String ist eingerückt!)."""
+    def _get_pyside6_license_text(self):
+        """
+        FIX: Lizenzhinweis auf PySide6 / LGPLv3 umgestellt (statt PyQt5 / GPLv3).
+        PySide6 ist unter der LGPLv3 lizenziert, was mit der MIT-Lizenz
+        kompatibel ist (dynamisches Linking, wie bei Python-Apps üblich).
+        """
         return textwrap.dedent("""\
-            Diese Anwendung verwendet PyQt5, das unter der GNU General Public License v3 (GPLv3) lizenziert ist.
-            Copyright (c) Riverbank Computing Limited.
+            Diese Anwendung verwendet PySide6 (Qt for Python), das unter der
+            GNU Lesser General Public License v3 (LGPLv3) lizenziert ist.
+            Copyright (c) The Qt Company Ltd.
 
-            Der vollständige Lizenztext kann unter https://www.gnu.org/licenses/gpl-3.0.html eingesehen werden.
+            PySide6 wird dynamisch gelinkt (wie bei Python-Anwendungen üblich),
+            wodurch die LGPLv3-Anforderungen erfüllt sind.
+
+            Der vollständige Lizenztext kann unter
+            https://www.gnu.org/licenses/lgpl-3.0.html eingesehen werden.
         """)
-
-    # --------------------------------
-    # Kernmethoden
-    # -------------------------------
 
     def _build_content(self):
         """Erstellt den Inhalt neu (wird bei Sprachwechsel aufgerufen)."""
+        # FIX: removeItem() ergänzen, damit auch Layout-Items (nicht nur
+        # Widgets) ordentlich entfernt werden.
         while self.content_layout.count():
             item = self.content_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            if item is not None:
+                widget = item.widget()
+                if widget is not None:
+                    widget.deleteLater()
+                else:
+                    self.content_layout.removeItem(item)
 
         self._add_section(
             self.content_layout, "info_version", f"AnyNasPy v{self.VERSION}"
@@ -16806,18 +16180,17 @@ class InfoDialog(QDialog):
         self._add_section(
             self.content_layout,
             "Multi-Server",
-            "✅ Unterstützt mehrere Server-Profile\n✅ Beliebig viele NAS-Server verwaltbar",
+            "✅ Unterstützt mehrere Server-Profile\n"
+            "✅ Beliebig viele NAS-Server verwaltbar",
         )
-        # CHANGELOG VERSION
         self._add_section(
             self.content_layout,
-            "Neu in v2.3.0",
+            "Neu in v2.4.0",
             (
-                "🌍 Universelle NAS-Unterstützung (13 Hersteller)\n"
-                "🔧 Auto-Erkennung des Herstellers via SSH\n"
-                "💻 Benutzerdefinierte Shutdown-Befehle\n"
-                "📂 Hersteller-spezifische Volume-Erkennung\n"
-                "🔍 MAC-Adresserkennung per Knopfdruck"
+                "🔄 Umstellung auf PySide6 (LGPL, MIT-kompatibel)\n"
+                "🐍 Python 3.8+ mit modernen Qt6-Enums\n"
+                "🛠️ Diverse Bugfixes und Code-Bereinigungen\n"
+                "📜 Lizenz jetzt eindeutig MIT"
             ),
             multi_line=True,
             title_color="#4CAF50",
@@ -16833,11 +16206,10 @@ class InfoDialog(QDialog):
             self._get_license_text(),
             multi_line=True,
         )
-        # NEU: Drittanbieter-Bibliotheken (PyQt5)
         self._add_section(
             self.content_layout,
             "info_third_party",
-            self._get_pyqt5_license_text(),
+            self._get_pyside6_license_text(),
             multi_line=True,
         )
         self._add_section(
@@ -16857,7 +16229,8 @@ class InfoDialog(QDialog):
         title_label.setObjectName("section_title")
         if title_color:
             title_label.setStyleSheet(
-                f"font-weight: bold; font-size: 13px; color: {title_color}; padding: 5px 0;"
+                f"font-weight: bold; font-size: 13px; color: {title_color}; "
+                "padding: 5px 0;"
             )
         layout.addWidget(title_label)
 
@@ -16865,9 +16238,10 @@ class InfoDialog(QDialog):
             content_label = QLabel(content)
             content_label.setObjectName("content_label")
             content_label.setWordWrap(True)
-            content_label.setTextFormat(Qt.PlainText)
+            content_label.setTextFormat(Qt.TextFormat.PlainText)
             content_label.setStyleSheet(
-                "font-size: 11px; color: #cccccc; padding: 2px 0; line-height: 1.5;"
+                "font-size: 11px; color: #cccccc; padding: 2px 0; "
+                "line-height: 1.5;"
             )
             layout.addWidget(content_label)
         else:
@@ -16924,9 +16298,9 @@ class ScheduledShutdownDialog(QDialog):
       - Fensterhöhe passt sich an Bildschirm an (max. 90% Bildschirmhöhe)
     """
 
-    MAX_HOURS = 720          # 30 Tage
-    MIN_SECONDS = 60         # mindestens 1 Minute
-    MAX_HEIGHT_RATIO = 0.8   # max. 90 % der Bildschirmhöhe
+    MAX_HOURS = 720
+    MIN_SECONDS = 60
+    MAX_HEIGHT_RATIO = 0.8
 
     def __init__(self, parent=None, server_online: bool = True):
         super().__init__(parent)
@@ -16943,7 +16317,6 @@ class ScheduledShutdownDialog(QDialog):
         self.setWindowTitle(tr("sched_dialog_title"))
         self.setModal(True)
 
-        # ─── Bildschirmgröße ermitteln (QApplication statt QDesktopWidget) ───
         try:
             screen = QApplication.primaryScreen()
             if screen is not None:
@@ -16966,16 +16339,12 @@ class ScheduledShutdownDialog(QDialog):
         try:
             self._build_ui()
         except Exception as e:
-            self.logger.log_error("Fehler in ScheduledShutdownDialog._build_ui", str(e), e)
+            self.logger.log_error(
+                "Fehler in ScheduledShutdownDialog._build_ui", str(e), e
+            )
             raise
 
-        # Dialog zentrieren – erst nachdem die Geometrie final ist
         self._center_on_parent(parent)
-
-
-    # ─────────────────────────────────────────────────────────
-    # Stylesheet als Methode (übersichtlicher als Inline-String)
-    # ─────────────────────────────────────────────────────────
 
     def _get_stylesheet(self) -> str:
         return """
@@ -17177,33 +16546,30 @@ class ScheduledShutdownDialog(QDialog):
         try:
             if parent and isinstance(parent, QWidget):
                 parent_geom = parent.frameGeometry()
-                target_x = parent_geom.x() + (parent_geom.width() - self.width()) // 2
+                target_x = parent_geom.x() + (
+                    parent_geom.width() - self.width()
+                ) // 2
                 target_y = max(
                     20,
-                    parent_geom.y() + (parent_geom.height() - self.height()) // 2,
+                    parent_geom.y()
+                    + (parent_geom.height() - self.height()) // 2,
                 )
                 self.move(target_x, target_y)
         except Exception as e:
-            # Zentrierung ist nicht kritisch, daher nur loggen
             try:
-                self.logger.log_error("Dialog-Zentrierung fehlgeschlagen", str(e), e)
+                self.logger.log_error(
+                    "Dialog-Zentrierung fehlgeschlagen", str(e), e
+                )
             except Exception:
                 pass
 
     def _build_ui(self):
-        """Baut die Dialog-Oberfläche auf.
-
-        Layout-Prinzip:
-          - Header oben fixiert
-          - Ziel / Zeit / caffeinate kompakt in einer ScrollArea
-          - Offline-Hinweis direkt in der Ziel-Zeile integriert
-          - Vorschau + Buttons unten fixiert
-        """
+        """Baut die Dialog-Oberfläche auf."""
         outer_layout = QVBoxLayout(self)
         outer_layout.setContentsMargins(0, 0, 0, 12)
         outer_layout.setSpacing(0)
 
-        # ═══════════════ HEADER (fixiert) ═══════════════
+        # Header (fixiert)
         header_container = QWidget()
         header_container.setStyleSheet("background-color: #000000;")
         header_layout = QHBoxLayout(header_container)
@@ -17212,25 +16578,29 @@ class ScheduledShutdownDialog(QDialog):
 
         self.header_label = QLabel(f"⏰  {tr('sched_dialog_title')}")
         self.header_label.setObjectName("sched_header")
-        self.header_label.setAlignment(Qt.AlignCenter)
+        self.header_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         header_layout.addWidget(self.header_label)
 
         outer_layout.setSpacing(20)
         outer_layout.addWidget(header_container)
 
-        # ═══════════════ SCROLLBEREICH ═══════════════
+        # Scrollbereich
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
-        scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        scroll_area.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        scroll_area.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
 
         content_widget = QWidget()
         content_widget.setStyleSheet("background-color: #000000;")
         layout = QVBoxLayout(content_widget)
-        layout.setSpacing(10)              # ⬅️ enger als vorher (18)
+        layout.setSpacing(10)
         layout.setContentsMargins(20, 4, 20, 4)
 
-        # ══════════════ 🎯 ZIEL-ZEILE ══════════════
+        # Ziel-Zeile
         target_row = QHBoxLayout()
         target_row.setSpacing(12)
 
@@ -17238,9 +16608,11 @@ class ScheduledShutdownDialog(QDialog):
         target_icon.setStyleSheet(
             "font-size: 36px; padding: 0; margin: 0; color: #FFFFFF;"
         )
-        target_icon.setAlignment(Qt.AlignCenter | Qt.AlignVCenter)
+        target_icon.setAlignment(
+            Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter
+        )
         target_icon.setFixedWidth(40)
-        target_icon.setTextFormat(Qt.PlainText)
+        target_icon.setTextFormat(Qt.TextFormat.PlainText)
         target_row.addWidget(target_icon)
 
         self.target_combo = QComboBox()
@@ -17258,20 +16630,21 @@ class ScheduledShutdownDialog(QDialog):
 
         layout.addLayout(target_row)
 
-        # ── Offline-Hinweis direkt unter der ComboBox (eingerückt zur ComboBox) ──
         if not self.server_online:
             offline_row = QHBoxLayout()
             offline_row.setSpacing(10)
-            offline_row.addSpacing(40)   # ⬅️ gleicher Einzug wie Icon-Breite
+            offline_row.addSpacing(40)
 
-            offline_hint = QLabel("ⓘ  NAS ist offline – nur Mac-bezogene Optionen verfügbar.")
+            offline_hint = QLabel(
+                "ⓘ  NAS ist offline – nur Mac-bezogene Optionen verfügbar."
+            )
             offline_hint.setObjectName("sched_offline_hint")
             offline_hint.setWordWrap(True)
             offline_row.addWidget(offline_hint, stretch=1)
 
             layout.addLayout(offline_row)
 
-        # ══════════════ 🕐 ZEIT-ZEILE ══════════════
+        # Zeit-Zeile
         time_row = QHBoxLayout()
         time_row.setSpacing(12)
 
@@ -17279,16 +16652,18 @@ class ScheduledShutdownDialog(QDialog):
         time_icon.setStyleSheet(
             "font-size: 26px; padding: 0; margin: 0; color: #FFFFFF;"
         )
-        time_icon.setAlignment(Qt.AlignCenter | Qt.AlignVCenter)
+        time_icon.setAlignment(
+            Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter
+        )
         time_icon.setFixedWidth(40)
-        time_icon.setTextFormat(Qt.PlainText)
+        time_icon.setTextFormat(Qt.TextFormat.PlainText)
         time_row.addWidget(time_icon)
 
         self.hours_spin = QSpinBox()
         self.hours_spin.setRange(0, self.MAX_HOURS)
         self.hours_spin.setValue(0)
         self.hours_spin.setSuffix(f"  {tr('sched_hours')}")
-        self.hours_spin.setAlignment(Qt.AlignCenter)
+        self.hours_spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.hours_spin.valueChanged.connect(self._update_preview)
         time_row.addWidget(self.hours_spin, stretch=1)
 
@@ -17296,23 +16671,25 @@ class ScheduledShutdownDialog(QDialog):
         self.minutes_spin.setRange(0, 59)
         self.minutes_spin.setValue(30)
         self.minutes_spin.setSuffix(f"  {tr('sched_minutes')}")
-        self.minutes_spin.setAlignment(Qt.AlignCenter)
+        self.minutes_spin.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.minutes_spin.valueChanged.connect(self._update_preview)
         time_row.addWidget(self.minutes_spin, stretch=1)
 
         layout.addLayout(time_row)
 
-        # ══════════════ ☕ CAFFEINATE-ZEILE ══════════════
+        # caffeinate-Zeile
         caff_row = QHBoxLayout()
         caff_row.setSpacing(12)
 
-        caff_icon = QLabel("\u2615\uFE0E")   # HOT BEVERAGE (Text-Variante)
+        caff_icon = QLabel("\u2615\uFE0E")
         caff_icon.setStyleSheet(
             "font-size: 52px; padding: 0; margin: 0; color: #FFFFFF;"
         )
-        caff_icon.setAlignment(Qt.AlignCenter | Qt.AlignVCenter)
+        caff_icon.setAlignment(
+            Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter
+        )
         caff_icon.setFixedWidth(40)
-        caff_icon.setTextFormat(Qt.PlainText)
+        caff_icon.setTextFormat(Qt.TextFormat.PlainText)
         caff_row.addWidget(caff_icon)
 
         self.caffeinate_combo = QComboBox()
@@ -17320,27 +16697,27 @@ class ScheduledShutdownDialog(QDialog):
         self.caffeinate_combo.addItem(tr("sched_caffeinate_im"), "-i -m")
         self.caffeinate_combo.addItem(tr("sched_caffeinate_d"), "-i -m -s -d")
         self.caffeinate_combo.addItem(tr("sched_caffeinate_u"), "-i -m -s -u")
-        self.caffeinate_combo.addItem(tr("sched_caffeinate_full"), "-d -i -m -s -u")
+        self.caffeinate_combo.addItem(
+            tr("sched_caffeinate_full"), "-d -i -m -s -u"
+        )
         self.caffeinate_combo.addItem(tr("sched_caffeinate_off"), "off")
         self.caffeinate_combo.currentIndexChanged.connect(self._update_preview)
         caff_row.addWidget(self.caffeinate_combo, stretch=1)
 
         layout.addLayout(caff_row)
 
-        # WICHTIG: Stretch am Ende sammelt überschüssigen Platz unten,
-        #    damit die Zeilen oben kompakt zusammen bleiben.
         layout.addStretch(1)
 
         scroll_area.setWidget(content_widget)
         outer_layout.addWidget(scroll_area, stretch=1)
 
-        # ═══════════════ TRENNLINIE ═══════════════
+        # Trennlinie
         separator = QFrame()
         separator.setObjectName("btn_separator")
-        separator.setFrameShape(QFrame.HLine)
+        separator.setFrameShape(QFrame.Shape.HLine)
         outer_layout.addWidget(separator)
 
-        # ═══════════════ VORSCHAU (fixiert) ═══════════════
+        # Vorschau (fixiert)
         preview_container = QWidget()
         preview_container.setStyleSheet("background-color: #000000;")
         preview_layout = QVBoxLayout(preview_container)
@@ -17354,13 +16731,15 @@ class ScheduledShutdownDialog(QDialog):
         self.preview_label = QLabel("")
         self.preview_label.setObjectName("sched_preview")
         self.preview_label.setWordWrap(True)
-        self.preview_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.preview_label.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         self.preview_label.setMinimumHeight(80)
         preview_layout.addWidget(self.preview_label)
 
         outer_layout.addWidget(preview_container)
 
-        # ═══════════════ FIXIERTE BUTTONS ═══════════════
+        # Fixierte Buttons
         bottom_container = QWidget()
         bottom_container.setStyleSheet("background-color: #000000;")
         btn_layout = QHBoxLayout(bottom_container)
@@ -17381,7 +16760,6 @@ class ScheduledShutdownDialog(QDialog):
         btn_layout.addStretch()
         outer_layout.addWidget(bottom_container)
 
-        # Initiale Vorschau
         self._update_preview()
 
     def _update_preview(self):
@@ -17413,6 +16791,7 @@ class ScheduledShutdownDialog(QDialog):
         self.start_btn.setEnabled(True)
 
         from datetime import datetime, timedelta
+
         target_dt = datetime.now() + timedelta(seconds=total_seconds)
 
         if hours > 0:
@@ -17436,13 +16815,16 @@ class ScheduledShutdownDialog(QDialog):
         elif days_diff == 1:
             day_hint = "morgen"
         elif days_diff < 7:
-            weekday = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][target_dt.weekday()]
+            weekday = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"][
+                target_dt.weekday()
+            ]
             day_hint = weekday
         else:
             day_hint = f"in {days_diff} Tagen"
 
         preview_text = (
-            f"🕐   {tr('sched_info_scheduled').format(target_str)}   ({day_hint})\n\n"
+            f"🕐   {tr('sched_info_scheduled').format(target_str)}"
+            f"   ({day_hint})\n\n"
             f"⏱️   Dauer:      {duration_str}\n"
             f"🎯   Ziel:        {target_name}\n"
             f" ☕   Energie:   {caff_str}"
@@ -17483,11 +16865,9 @@ class ScheduledShutdownDialog(QDialog):
         """Aktualisiert Texte bei Sprachwechsel."""
         self.setWindowTitle(tr("sched_dialog_title"))
 
-        # Header
         if hasattr(self, "header_label"):
             self.header_label.setText(f"⏰  {tr('sched_dialog_title')}")
 
-        # Ziel-ComboBox
         self.target_combo.blockSignals(True)
         if self.server_online:
             self.target_combo.setItemText(0, tr("sched_target_both"))
@@ -17499,7 +16879,6 @@ class ScheduledShutdownDialog(QDialog):
             self.target_combo.setItemText(1, tr("sched_target_coffee"))
         self.target_combo.blockSignals(False)
 
-        # caffeinate-ComboBox
         self.caffeinate_combo.setItemText(0, tr("sched_caffeinate_ims"))
         self.caffeinate_combo.setItemText(1, tr("sched_caffeinate_im"))
         self.caffeinate_combo.setItemText(2, tr("sched_caffeinate_d"))
@@ -17507,11 +16886,9 @@ class ScheduledShutdownDialog(QDialog):
         self.caffeinate_combo.setItemText(4, tr("sched_caffeinate_full"))
         self.caffeinate_combo.setItemText(5, tr("sched_caffeinate_off"))
 
-        # Spinnbox-Suffixe (sprachabhängig)
         self.hours_spin.setSuffix(f"  {tr('sched_hours')}")
         self.minutes_spin.setSuffix(f"  {tr('sched_minutes')}")
 
-        # Buttons
         self.cancel_btn.setText("✕  " + tr("btn_cancel"))
         self.start_btn.setText("▶  " + tr("btn_save"))
 
@@ -17521,23 +16898,28 @@ class ScheduledShutdownDialog(QDialog):
         LANG.remove_listener(self.update_ui_language)
         super().closeEvent(event)
 
+
 # =======================================
 # HAUPTKLASSE: AnyNasPy - Hauptfenster
 # =======================================
 
 
 class AnyNasPy(QMainWindow):
+    """Hauptfenster der Anwendung."""
+    _sig_progress = Signal(int)
+    _sig_server_is_up = Signal()
+    _sig_server_timeout = Signal()
+
     def __init__(self):
         """Initialisiert die Hauptanwendung."""
         super().__init__()
 
-        # Sprach-Listener registrieren
         LANG.add_listener(self.update_ui_language)
 
         self._auto_shutdown_allowed = False
         self._paused_timeout_counter = 0
-        self._server_up_processed = False    # ⬅️ NEU: verhindert doppelten serverIsUp
-        self._mounting_in_progress = False   # ⬅️ NEU: verhindert doppelten Mount
+        self._server_up_processed = False
+        self._mounting_in_progress = False
 
         # 1. ZUERST Konfiguration laden
         self.config = Config()
@@ -17548,10 +16930,10 @@ class AnyNasPy(QMainWindow):
         self.logger.log("AnyNasPy gestartet", "START")
         self.logger.log_config(self.config.config)
         self.logger.log_action(
-            "Aktives Profil", self.config.get_active_profile_name() or "Kein Profil"
+            "Aktives Profil",
+            self.config.get_active_profile_name() or "Kein Profil",
         )
 
-        # Volumes mit Zuständen laden (statt nur Namen)
         volumes_with_state = self.config.get_volumes_with_state()
         self.all_volumes = [v["name"] for v in volumes_with_state]
 
@@ -17559,53 +16941,48 @@ class AnyNasPy(QMainWindow):
         self.initUI()
         self.rebuild_volume_checkboxes()
 
-        # 4. Timer und Counter initialisieren (NOCH NICHT STARTEN!)
+        # 3b. FIX: Signal-Verbindungen für den Warte-Thread
+        self._sig_progress.connect(self.progress_bar.setValue)
+        self._sig_server_is_up.connect(self.serverIsUp)
+        self._sig_server_timeout.connect(self.serverTimeout)
+
+        # 4. Timer und Counter initialisieren
         self.auto_timer = QTimer()
         self.auto_timer.timeout.connect(self.autoSelect)
         self.timeout_counter: int = 0
 
-        # Stelle sicher, dass timeout_limit immer ein int ist
         shutdown_delay = self.config.get("auto_shutdown_delay")
         self.timeout_limit: int = (
             shutdown_delay if isinstance(shutdown_delay, int) else 120
         )
 
-        # ═══════════════════════════════════════════════════════
-        # NEU v2.2.0: Zeitgesteuertes Herunterfahren
-        # ═══════════════════════════════════════════════════════
+        # Zeitgesteuertes Herunterfahren
         self.scheduled_timer = QTimer()
         self.scheduled_timer.timeout.connect(self._scheduled_tick)
-        self.scheduled_target_time = None      # datetime
-        self.scheduled_target_action = None    # "both" / "nas_only" / "mac_only" / "coffee"
-        self.scheduled_caffeinate_proc = None  # subprocess.Popen
-        self.scheduled_voice_interval = 3600   # 60 min Sprachausgabe
+        self.scheduled_target_time = None
+        self.scheduled_target_action = None
+        self.scheduled_caffeinate_proc = None
+        self.scheduled_voice_interval = 3600
         self.scheduled_last_voice_time = None
         self.scheduled_active = False
-        # Verfügbare say-Stimmen prüfen
         self._check_say_voices()
 
-        # Sicherheitsnetz: Attribute initialisieren, damit
-        # checkServerStatus/handleOnline sie bereits nutzen können
         if not hasattr(self, "timer_paused"):
             self.timer_paused = False
         if not hasattr(self, "is_operation_running"):
             self.is_operation_running = False
 
-        # 5. Serverstatus prüfen (HIER wird server_online gesetzt)
+        # 5. Serverstatus prüfen
         self.checkServerStatus()
 
-        # 5b. Zeitgeber-Button initial beschriften (abhängig vom Status)
+        # 5b. Zeitgeber-Button initial beschriften
         self._update_scheduled_button_text()
         self._refresh_all_tooltips()
 
-        # 5c. Auto-Timer vorbereiten (NICHT starten!)
-        #     Der Auto-Timer wird erst gestartet, wenn die Voraussetzungen
-        #     für den Auto-Shutdown erfüllt sind (NOPASSWD oder Keychain-PW).
-        #     Deshalb: Prüfung + Start erfolgt über einen kurzen Timer,
-        #     damit die GUI zuerst sichtbar wird.
+        # 5c. Auto-Timer-Start verschoben
         QTimer.singleShot(500, self._check_shutdown_prerequisites_at_startup)
 
-        # 6. Tastenkürzel für Einstellungen
+        # 6. Tastenkürzel
         self.settings_action = QAction(tr("btn_settings"), self)
         self.settings_action.setShortcut("Ctrl+E")
         self.settings_action.triggered.connect(self.open_settings)
@@ -17614,7 +16991,7 @@ class AnyNasPy(QMainWindow):
         # 7. Log schreiben
         self.logger.flush()
 
-        # 8. Update-Check nach kurzer Verzögerung
+        # 8. Update-Check
         self.last_check_file = (
             Path.home()
             / "Library/Application Support/AnyNasPy/last_update_check.txt"
@@ -17625,9 +17002,7 @@ class AnyNasPy(QMainWindow):
         self.timer_paused = False
         self.is_operation_running = False
 
-        # Wenn der Mac herunterfährt (durch sudo shutdown), beendet das System
-        # alle Prozesse per SIGTERM. Damit die der scheduled_timer
-        # sauber beendet werden können.
+        # SIGTERM-Handler
         signal.signal(
             signal.SIGTERM,
             lambda sig, frame: self._sigterm_handler(sig, frame),
@@ -17642,7 +17017,6 @@ class AnyNasPy(QMainWindow):
         self.setWindowTitle(tr("window_title"))
         self.setFixedSize(700, 620)
 
-        # Stylesheet für modernes, dunkles Design
         self.setStyleSheet("""
             QMainWindow, QWidget {
                 background-color: #000000;
@@ -17724,7 +17098,8 @@ class AnyNasPy(QMainWindow):
                 background-color: #007AFF;
             }
             QPushButton#btn_pause {
-                font-family: "Segoe UI Symbol", "Arial Unicode MS", "Helvetica Neue", sans-serif;
+                font-family: "Segoe UI Symbol", "Arial Unicode MS",
+                             "Helvetica Neue", sans-serif;
                 font-size: 36px;
                 min-width: 30px;
                 max-width: 30px;
@@ -17741,7 +17116,8 @@ class AnyNasPy(QMainWindow):
                 border: 1px solid #007AFF;
             }
             QPushButton#btn_stop {
-                font-family: "Segoe UI Symbol", "Arial Unicode MS", "Helvetica Neue", sans-serif;
+                font-family: "Segoe UI Symbol", "Arial Unicode MS",
+                             "Helvetica Neue", sans-serif;
                 font-size: 36px;
                 min-width: 30px;
                 max-width: 30px;
@@ -17758,7 +17134,8 @@ class AnyNasPy(QMainWindow):
                 border: 1px solid #007AFF;
             }
             QPushButton#btn_stop_active {
-                font-family: "Segoe UI Symbol", "Arial Unicode MS", "Helvetica Neue", sans-serif;
+                font-family: "Segoe UI Symbol", "Arial Unicode MS",
+                             "Helvetica Neue", sans-serif;
                 font-size: 36px;
                 min-width: 30px;
                 max-width: 30px;
@@ -17874,14 +17251,13 @@ class AnyNasPy(QMainWindow):
             }
         """)
 
-        # Fenster auf dem Bildschirm zentrieren (verfügbare Fläche ohne Dock)
-        # Position direkt mit verfügbarer Fläche berechnen
+        # Fenster zentrieren
         try:
             screen = QApplication.primaryScreen()
             if screen is not None:
                 avail = screen.availableGeometry()
                 x = avail.x() + (avail.width() - self.width()) // 2
-                y = avail.y() + (avail.height() - self.height()) // 2 - 30  # 30px höher
+                y = avail.y() + (avail.height() - self.height()) // 2 - 30
                 self.move(x, y)
         except Exception:
             pass
@@ -17893,14 +17269,10 @@ class AnyNasPy(QMainWindow):
         main_layout.setSpacing(8)
         main_layout.setContentsMargins(15, 15, 15, 15)
 
-        # ==================================
-        # HEADER-Bereich mit Logo und Titel
-        # ==================================
-
+        # HEADER
         header_layout = QHBoxLayout()
         header_layout.setSpacing(10)
 
-        # Linkes Logo - DIREKTEN Pfad verwenden
         script_dir = os.path.dirname(os.path.abspath(__file__))
         logo_path = os.path.join(script_dir, "BinhDiez.png")
 
@@ -17911,7 +17283,9 @@ class AnyNasPy(QMainWindow):
                     logo_label = QLabel()
                     logo_label.setPixmap(
                         pixmap.scaled(
-                            80, 80, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                            80, 80,
+                            Qt.AspectRatioMode.KeepAspectRatio,
+                            Qt.TransformationMode.SmoothTransformation,
                         )
                     )
                     header_layout.addStretch()
@@ -17927,15 +17301,14 @@ class AnyNasPy(QMainWindow):
         else:
             self.logger.log_error("Logo nicht gefunden", f"Pfad: {logo_path}")
 
-        # Titel in der Mitte
         title_label = QLabel("Universal NAS Management")
-        title_label.setStyleSheet("font-size: 20px; font-weight: bold; color: #ffffff;")
-        title_label.setAlignment(Qt.AlignCenter)
+        title_label.setStyleSheet(
+            "font-size: 20px; font-weight: bold; color: #ffffff;"
+        )
+        title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         header_layout.addWidget(title_label)
 
-        # Rechtes Icon
         icon_path = os.path.join(script_dir, "AnyNasPy.png")
-
         if os.path.exists(icon_path):
             try:
                 pixmap = QPixmap(icon_path)
@@ -17943,44 +17316,53 @@ class AnyNasPy(QMainWindow):
                     icon_label = QLabel()
                     icon_label.setPixmap(
                         pixmap.scaled(
-                            60, 60, Qt.KeepAspectRatio, Qt.SmoothTransformation
+                            60, 60,
+                            Qt.AspectRatioMode.KeepAspectRatio,
+                            Qt.TransformationMode.SmoothTransformation,
                         )
                     )
-                    icon_label.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+                    icon_label.setAlignment(
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                    )
                     header_layout.addStretch()
                     header_layout.addWidget(icon_label)
                     header_layout.addStretch()
                     if hasattr(self, "logger"):
                         try:
-                            self.logger.log_action("Icon geladen", "Erfolgreich")
-                        except:
+                            self.logger.log_action(
+                                "Icon geladen", "Erfolgreich"
+                            )
+                        except Exception:
                             pass
                 else:
                     if hasattr(self, "logger"):
                         try:
                             self.logger.log_error(
-                                "Icon konnte nicht geladen werden", "QPixmap ist null"
+                                "Icon konnte nicht geladen werden",
+                                "QPixmap ist null",
                             )
-                        except:
+                        except Exception:
                             pass
             except Exception as e:
                 if hasattr(self, "logger"):
                     try:
-                        self.logger.log_error("Fehler beim Laden des Icon", str(e), e)
-                    except:
+                        self.logger.log_error(
+                            "Fehler beim Laden des Icon", str(e), e
+                        )
+                    except Exception:
                         pass
         else:
             if hasattr(self, "logger"):
                 try:
-                    self.logger.log_error("Icon nicht gefunden", f"Pfad: {logo_path}")
-                except:
+                    self.logger.log_error(
+                        "Icon nicht gefunden", f"Pfad: {icon_path}"
+                    )
+                except Exception:
                     pass
 
         main_layout.addLayout(header_layout)
 
-        # =====================================
         # PROFIL-AUSWAHL
-        # =====================================
         profile_layout = QHBoxLayout()
         profile_layout.setSpacing(8)
 
@@ -17990,13 +17372,10 @@ class AnyNasPy(QMainWindow):
 
         self.profile_selector = QComboBox()
         self.profile_selector.setObjectName("profile_selector")
-        self.profile_selector.currentIndexChanged.connect(self.on_profile_changed)
-        profile_layout.addWidget(self.profile_selector)
-
-        self.profile_selector.setSizePolicy(
-            self.profile_selector.sizePolicy().horizontalPolicy(),
-            self.profile_selector.sizePolicy().verticalPolicy(),
+        self.profile_selector.currentIndexChanged.connect(
+            self.on_profile_changed
         )
+        profile_layout.addWidget(self.profile_selector)
 
         profile_manage_btn = QPushButton("⚙")
         profile_manage_btn.setObjectName("btn_settings")
@@ -18008,23 +17387,20 @@ class AnyNasPy(QMainWindow):
         profile_layout.addStretch()
         main_layout.addLayout(profile_layout)
 
-        # =====================================
-        # STATUS-Anzeige und Fortschrittsbalken
-        # =====================================
-
+        # STATUS-Anzeige
         self.status_label = QLabel(tr("status_checking"))
         self.status_label.setObjectName("status_label")
-        self.status_label.setAlignment(Qt.AlignCenter)
-        self.status_label.setWordWrap(True)            #  : Zeilenumbruch
+        self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.status_label.setWordWrap(True)
         self.status_label.setMinimumHeight(44)
         self.status_label.setSizePolicy(
-            QSizePolicy.Preferred, QSizePolicy.Fixed
-        )                                               #  : Höhe fix, Breite flexibel
+            QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed
+        )
         main_layout.addWidget(self.status_label)
 
         self.progress_bar = QProgressBar()
         self.progress_bar.setVisible(False)
-        self.progress_bar.setFormat("%p%")  # Zeigt Prozent an
+        self.progress_bar.setFormat("%p%")
         self.progress_bar.setStyleSheet("""
             QProgressBar {
                 border: 1px solid #333;
@@ -18043,13 +17419,7 @@ class AnyNasPy(QMainWindow):
         """)
         main_layout.addWidget(self.progress_bar)
 
-        # ==========================
-        # HAUPTBUTTONS für Aktionen
-        # ==========================
-
-        buttons_layout = QHBoxLayout()
-        buttons_layout.setSpacing(6)
-
+        # HAUPTBUTTONS
         self.button1 = QPushButton(f"⏼ {tr('btn_shutdown_both')}")
         self.button1.setObjectName("btn_shutdown_both")
         self.button1.setToolTip(tr("tooltip_shutdown_both"))
@@ -18066,34 +17436,32 @@ class AnyNasPy(QMainWindow):
         self.button4.setObjectName("btn_start")
         self.button4.setToolTip(tr("tooltip_start_nas"))
 
-        # NEU v2.2.0: Nur-Mac-Shutdown Button
-        self.button_mac_only = QPushButton(f"⏼ {tr('btn_shutdown_mac_only')}")
+        self.button_mac_only = QPushButton(
+            f"⏼ {tr('btn_shutdown_mac_only')}"
+        )
         self.button_mac_only.setObjectName("btn_shutdown_mac_only")
         self.button_mac_only.setToolTip(tr("tooltip_shutdown_mac_only"))
-        self.button_mac_only.clicked.connect(lambda: self.handleChoice("mac_only"))
+        self.button_mac_only.clicked.connect(
+            lambda: self.handleChoice("mac_only")
+        )
 
-        # NEU v2.2.0: Zeitgesteuert-Button
         self.button_scheduled = QPushButton(tr("btn_scheduled_shutdown"))
         self.button_scheduled.setObjectName("btn_scheduled")
         self.button_scheduled.setToolTip(tr("tooltip_scheduled_shutdown"))
         self.button_scheduled.clicked.connect(self.toggle_scheduled_shutdown)
 
-        # Stop/Neustart-Button für Timer (links vom Pause-Button)
         self.stop_btn = QPushButton("⏹")
         self.stop_btn.setObjectName("btn_stop")
         self.stop_btn.setToolTip(tr("tooltip_stop_timer"))
         self.stop_btn.setFixedSize(30, 30)
         self.stop_btn.clicked.connect(self.stop_auto_timer)
 
-        # Pause/Resume Button für Timer
         self.pause_btn = QPushButton("⏸")
         self.pause_btn.setObjectName("btn_pause")
         self.pause_btn.setToolTip(tr("tooltip_pause_timer"))
         self.pause_btn.setFixedSize(30, 30)
-
         self.pause_btn.clicked.connect(self.toggle_timer_pause)
 
-        # Settings Button (Zahnrad)
         settings_btn = QPushButton("⚙")
         settings_btn.setStyleSheet(
             "font-size: 50px; font-weight: bold; color: #ffffff;"
@@ -18102,9 +17470,10 @@ class AnyNasPy(QMainWindow):
         settings_btn.setToolTip(tr("tooltip_settings"))
         settings_btn.clicked.connect(self.open_settings)
 
-        # Info Button
         info_btn = QPushButton("ℹ")
-        info_btn.setStyleSheet("font-size: 50px; font-weight: bold; color: #ffffff;")
+        info_btn.setStyleSheet(
+            "font-size: 50px; font-weight: bold; color: #ffffff;"
+        )
         info_btn.setObjectName("btn_info")
         info_btn.setToolTip(tr("info_title"))
         info_btn.clicked.connect(self.open_info)
@@ -18112,20 +17481,19 @@ class AnyNasPy(QMainWindow):
         buttons_layout = QHBoxLayout()
         buttons_layout.setSpacing(6)
 
-        # alle Buttons hinzufügen
-        buttons_layout.addWidget(self.button1)          # Mac + NAS
+        buttons_layout.addWidget(self.button1)
         buttons_layout.addStretch(10)
-        buttons_layout.addWidget(self.button2)          # Nur NAS
+        buttons_layout.addWidget(self.button2)
         buttons_layout.addStretch(10)
-        buttons_layout.addWidget(self.button_mac_only)  # NEU: Nur Mac
+        buttons_layout.addWidget(self.button_mac_only)
         buttons_layout.addStretch(10)
-        buttons_layout.addWidget(self.button4)          # Start NAS
+        buttons_layout.addWidget(self.button4)
         buttons_layout.addStretch(10)
-        buttons_layout.addWidget(self.button3)          # Abbrechen
+        buttons_layout.addWidget(self.button3)
         buttons_layout.addStretch(10)
-        buttons_layout.addWidget(self.stop_btn)         # ⏹ Stop/Neustart
+        buttons_layout.addWidget(self.stop_btn)
         buttons_layout.addStretch(10)
-        buttons_layout.addWidget(self.pause_btn)        # ⏸ Pause
+        buttons_layout.addWidget(self.pause_btn)
         buttons_layout.addStretch(10)
         buttons_layout.addWidget(settings_btn)
         buttons_layout.addStretch(10)
@@ -18135,7 +17503,6 @@ class AnyNasPy(QMainWindow):
         main_layout.addLayout(buttons_layout)
         main_layout.addSpacing(6)
 
-        # NEU v2.2.0: Zeitgesteuert-Button in eigener Zeile
         sched_row = QHBoxLayout()
         sched_row.addStretch()
         sched_row.addWidget(self.button_scheduled)
@@ -18143,9 +17510,7 @@ class AnyNasPy(QMainWindow):
         main_layout.addLayout(sched_row)
         main_layout.addSpacing(8)
 
-        # ======================
         # VOLUME-Auswahlbereich
-        # ======================
         self.volumes_frame = QFrame()
         self.volumes_frame.setObjectName("volumes_frame")
         self.volumes_frame.setVisible(False)
@@ -18154,7 +17519,6 @@ class AnyNasPy(QMainWindow):
         volumes_layout.setSpacing(6)
         volumes_layout.setContentsMargins(12, 12, 12, 12)
 
-        # Titelzeile mit "Alle"-Button
         title_layout = QHBoxLayout()
         self.volumes_title_label = QLabel(tr("volumes_title"))
         self.volumes_title_label.setObjectName("volumes_title")
@@ -18167,7 +17531,6 @@ class AnyNasPy(QMainWindow):
         title_layout.addWidget(self.select_all_btn)
         volumes_layout.addLayout(title_layout)
 
-        # Scrollbarer Bereich für Volume-Checkboxen
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
         scroll_area.setStyleSheet(
@@ -18179,16 +17542,14 @@ class AnyNasPy(QMainWindow):
         scroll_layout = QVBoxLayout(scroll_content)
         scroll_layout.setSpacing(3)
 
-        # WICHTIG: volume_checkboxes VOR der Schleife initialisieren!
         self.volume_checkboxes = {}
         self.all_volumes = self.config.get_volumes()
         if not self.all_volumes:
-            self.all_volumes = ["NAS Dokumente"]  # Sicherheitsfallback
+            self.all_volumes = ["NAS Dokumente"]
 
-        # Checkboxen für jedes Volume erstellen
         for i, volume_name in enumerate(self.all_volumes):
             checkbox = QCheckBox(volume_name)
-            if i == 0:  # Erstes Volume ist das Haupt-Volume
+            if i == 0:
                 checkbox.setChecked(True)
                 checkbox.setEnabled(False)
             self.volume_checkboxes[volume_name] = checkbox
@@ -18199,32 +17560,24 @@ class AnyNasPy(QMainWindow):
         volumes_layout.addWidget(scroll_area)
         main_layout.addWidget(self.volumes_frame)
 
-        # =========================
-        # TIMER für Auto-Aktionen
-        # =========================
+        # Auto-Timer
         self.auto_timer = QTimer()
         self.auto_timer.timeout.connect(self.autoSelect)
         self.timeout_counter = 0
         self.timeout_limit = self.config.get("auto_shutdown_delay", 120)
 
-        # ==========================
-        # SIGNAL-SLOT Verbindungen
-        # ==========================
+        # Signal-Verbindungen
         self.button1.clicked.connect(lambda: self.handleChoice("both"))
         self.button2.clicked.connect(lambda: self.handleChoice("nas_only"))
         self.button3.clicked.connect(lambda: self.handleChoice("cancel"))
         self.button4.clicked.connect(lambda: self.handleChoice("start_nas"))
         self.select_all_btn.clicked.connect(self.toggle_all_volumes)
 
-        # Initial alle Buttons ausblenden
         self.hideAllButtons()
-
-        # Profil-Selector befüllen
         self.update_profile_selector()
 
     def open_settings(self):
         """Öffnet den Einstellungsdialog."""
-        # Timer stoppen, aber nur wenn keine Operation läuft
         timer_was_active = self.auto_timer.isActive()
         if timer_was_active:
             self.auto_timer.stop()
@@ -18237,17 +17590,14 @@ class AnyNasPy(QMainWindow):
             self.timeout_counter = 0
             QApplication.processEvents()
 
-        # Dialog öffnen
         dialog = ConfigDialog(self.config, self)
-        if dialog.exec_() == QDialog.Accepted:
-            # Konfiguration wurde geändert
+        if dialog.exec() == QDialog.DialogCode.Accepted:
             self.logger.log_action("Einstellungen gespeichert")
             self.refresh_ui()
             self.say_message(tr("say_settings_saved"))
             self.status_label.setText(tr("status_settings_saved"))
             self.logger.log_config(self.config.config)
 
-            # Timer nur neu starten, wenn keine Operation läuft und nicht pausiert
             self.timeout_limit = self.config.get("auto_shutdown_delay", 120)
             if self._start_auto_timer_safe("nach Settings-Speichern"):
                 self.say_timer_status()
@@ -18255,12 +17605,9 @@ class AnyNasPy(QMainWindow):
                 self.logger.log_action(
                     "Timer nicht neu gestartet (Operation läuft oder pausiert)"
                 )
-
         else:
-            # Dialog abgebrochen - Timer nur neu starten wenn keine Operation läuft und nicht pausiert
             self.logger.log_action("Einstellungen abgebrochen")
             if self._start_auto_timer_safe("nach Settings-Abbruch"):
-                self.say_timer_status()
                 self.auto_timer.start(1000)
                 self.say_timer_status()
             else:
@@ -18273,7 +17620,7 @@ class AnyNasPy(QMainWindow):
     def open_info(self):
         """Öffnet den Info-Dialog."""
         dialog = InfoDialog(self)
-        dialog.exec_()
+        dialog.exec()
 
     def update_profile_selector(self):
         """Aktualisiert die Profil-Auswahl-Combobox."""
@@ -18311,7 +17658,6 @@ class AnyNasPy(QMainWindow):
         if profile_id == current_active:
             return
 
-        # Profil wechseln
         self.logger.log_action("Profilwechsel", f"Zu ID: {profile_id}")
         self.status_label.setText(
             tr("status_switching").format(
@@ -18321,7 +17667,6 @@ class AnyNasPy(QMainWindow):
         QApplication.processEvents()
 
         if self.config.profile_manager.set_active_profile(profile_id):
-            # Konfiguration neu laden
             self.config.load_config()
             self.logger.log_config(self.config.config)
             self.logger.log_action(
@@ -18329,30 +17674,25 @@ class AnyNasPy(QMainWindow):
                 self.config.get_active_profile_name() or "Unbekannt",
             )
 
-            # GUI aktualisieren
             self.refresh_ui()
 
-            # Sprachausgabe
             profile_name = self.config.get_active_profile_name() or "Unbekannt"
             self.say_message(tr("say_profile_changed").format(profile_name))
-            self.status_label.setText(tr("status_profile_changed").format(profile_name))
+            self.status_label.setText(
+                tr("status_profile_changed").format(profile_name)
+            )
 
-            # Profil-Selector aktualisieren
             self.update_profile_selector()
 
     def open_profile_manager(self):
         """Öffnet den Profil-Manager."""
         dialog = ProfileDialog(self.config.profile_manager, self)
-        dialog.exec_()
-        # Nach Schließen aktualisieren
+        dialog.exec()
         self.update_profile_selector()
         self.refresh_ui()
 
     def update_ui_language(self):
         """Aktualisiert alle UI-Texte bei Sprachwechsel."""
-        # Wenn ein Zeitgeber aktiv ist, im Log vermerken,
-        # damit man im Nachhinein nachvollziehen kann, warum
-        # manche Meldungen in einer anderen Sprache kamen.
         if getattr(self, "scheduled_active", False):
             try:
                 self.logger.log_action(
@@ -18364,10 +17704,8 @@ class AnyNasPy(QMainWindow):
             except Exception:
                 pass
         try:
-            # Fenstertitel
             self.setWindowTitle(tr("window_title"))
 
-            # Status-Label (wenn keine spezielle Nachricht angezeigt wird)
             current_text = self.status_label.text()
             status_keys = [
                 "status_checking",
@@ -18382,7 +17720,6 @@ class AnyNasPy(QMainWindow):
                     self.status_label.setText(tr(key))
                     break
 
-            # Buttons
             self.button1.setText(f"⏼ {tr('btn_shutdown_both')}")
             self.button1.setToolTip(tr("tooltip_shutdown_both"))
             self.button2.setText(f"⏼ {tr('btn_shutdown_nas')}")
@@ -18393,19 +17730,14 @@ class AnyNasPy(QMainWindow):
             self.button4.setToolTip(tr("tooltip_start_nas"))
             self.select_all_btn.setText(tr("btn_select_all"))
 
-            # Volume Titel
             if self.server_online:
                 self.volumes_title_label.setText(tr("volumes_title"))
             else:
                 self.volumes_title_label.setText(tr("volumes_title_offline"))
 
-            # Tastenkürzel
             self.settings_action.setText(tr("btn_settings"))
 
-            # Profil-Selector aktualisieren (Texte neu setzen)
             self.update_profile_selector()
-
-            # Alle Tooltips neu setzen
             self._refresh_all_tooltips()
 
         except Exception as e:
@@ -18414,18 +17746,13 @@ class AnyNasPy(QMainWindow):
     def refresh_ui(self):
         """Aktualisiert die GUI nach Konfigurationsänderungen oder Profilwechsel."""
         try:
-            # Volumes mit Zuständen laden
             volumes_with_state = self.config.get_volumes_with_state()
             self.all_volumes = [v["name"] for v in volumes_with_state]
             self.rebuild_volume_checkboxes()
 
-            # Timer-Limit aktualisieren
             self.timeout_limit = self.config.get("auto_shutdown_delay", 120)
 
-            # Serverstatus neu prüfen
             self.checkServerStatus()
-
-            # Profil-Selector aktualisieren
             self.update_profile_selector()
 
         except Exception as e:
@@ -18442,38 +17769,33 @@ class AnyNasPy(QMainWindow):
             if not scroll_content:
                 return
 
-            # Alte Checkboxen entfernen
             for checkbox in self.volume_checkboxes.values():
                 checkbox.deleteLater()
             self.volume_checkboxes.clear()
 
-            # Layout leeren
             layout = scroll_content.layout()
             if layout:
                 while layout.count():
                     item = layout.takeAt(0)
-                    if item.widget():
-                        item.widget().deleteLater()
+                    if item is not None:
+                        w = item.widget()
+                        if w is not None:
+                            w.deleteLater()
+                        else:
+                            layout.removeItem(item)
 
-            # Volumes mit Zuständen aus der Config holen
             volumes_with_state = self.config.get_volumes_with_state()
 
-            # Checkboxen erstellen
             for entry in volumes_with_state:
                 name = entry.get("name", "")
                 checked = entry.get("checked", True)
                 checkbox = QCheckBox(name)
                 checkbox.setChecked(checked)
-                # ⭐ v2.3.0: Kein Zwangs-Häkchen mehr
                 self.volume_checkboxes[name] = checkbox
                 layout.addWidget(checkbox)
 
             layout.addStretch()
-
-            # "Alle auswählen"-Button zurücksetzen
             self.select_all_btn.setChecked(False)
-
-            # Aktualisierte Volumenliste speichern
             self.all_volumes = [v["name"] for v in volumes_with_state]
 
         except Exception as e:
@@ -18500,7 +17822,9 @@ class AnyNasPy(QMainWindow):
             self.volumes_frame.setVisible(False)
             self.setFixedSize(500, 400)
         except Exception as e:
-            self.logger.log_error("Fehler beim Ausblenden der Buttons", str(e), e)
+            self.logger.log_error(
+                "Fehler beim Ausblenden der Buttons", str(e), e
+            )
 
     def showAllButtons(self):
         """Zeigt alle Buttons entsprechend dem Modus an."""
@@ -18513,10 +17837,9 @@ class AnyNasPy(QMainWindow):
                 self.stop_btn.setVisible(True)
                 self.pause_btn.setVisible(True)
                 self.button4.setVisible(False)
-                self.button_scheduled.setVisible(True)   # ⭐ immer an
+                self.button_scheduled.setVisible(True)
                 self.volumes_frame.setVisible(True)
                 self.setFixedSize(640, 650)
-                # Stop-Button-Zustand initial aktualisieren
                 self.update_stop_button_state()
             else:
                 self.button1.setVisible(False)
@@ -18526,13 +17849,14 @@ class AnyNasPy(QMainWindow):
                 self.stop_btn.setVisible(True)
                 self.pause_btn.setVisible(True)
                 self.button4.setVisible(True)
-                self.button_scheduled.setVisible(True)   # ⭐ AUCH OFFLINE AN
+                self.button_scheduled.setVisible(True)
                 self.volumes_frame.setVisible(True)
-                self.setFixedSize(500, 680) # 700 ???
-                # Stop-Button-Zustand initial aktualisieren
+                self.setFixedSize(500, 680)
                 self.update_stop_button_state()
         except Exception as e:
-            self.logger.log_error("Fehler beim Anzeigen der Buttons", str(e), e)
+            self.logger.log_error(
+                "Fehler beim Anzeigen der Buttons", str(e), e
+            )
 
     def _check_say_voices(self):
         """Prüft beim Start, welche Stimmen für die aktuelle Sprache verfügbar sind."""
@@ -18548,26 +17872,30 @@ class AnyNasPy(QMainWindow):
             lang_code = LANG.get_language()
             voice_name = self._get_say_voice_for_language(lang_code)
 
-            if voice_name and voice_name in available:
+            # FIX: voice_name kann None sein → vor "in available" prüfen
+            if voice_name is None:
+                self.logger.log_action(
+                    "Say-Stimme: keine spezifische Stimme, verwende Standard",
+                    f"Sprache: {lang_code}",
+                )
+                return
+
+            if voice_name in available:
                 self.logger.log_action(
                     "Say-Stimme gefunden", f"{lang_code} → {voice_name}"
                 )
-            elif voice_name:
+            else:
                 self.logger.log_error(
                     "Say-Stimme NICHT verfügbar",
                     f"{lang_code} → {voice_name}. "
                     f"Installiere sie in Systemeinstellungen → "
-                    f"Bedienungshilfen → Gesprochene Inhalte."
+                    f"Bedienungshilfen → Gesprochene Inhalte.",
                 )
         except Exception as e:
             self.logger.log_error("Stimmen-Check fehlgeschlagen", str(e), e)
 
-    def _get_say_voice_for_language(self, lang_code: str) -> str:
-        """
-        Gibt den Namen der macOS-say-Stimme für den übergebenen Sprachcode zurück.
-        Fällt auf None zurück, wenn keine passende Stimme bekannt ist – dann
-        verwendet say die Systemstandard-Stimme.
-        """
+    def _get_say_voice_for_language(self, lang_code: str) -> Optional[str]:
+        """Gibt den Namen der macOS-say-Stimme für den übergebenen Sprachcode zurück."""
         voice_map = {
             "de": "Anna",
             "en": "Samantha",
@@ -18590,15 +17918,7 @@ class AnyNasPy(QMainWindow):
         return voice_map.get(lang_code)
 
     def say_message(self, message, wait=False):
-        """Spricht eine Nachricht über die macOS Text-to-Speech Funktion.
-
-        Args:
-            message: Der zu sprechende Text
-            wait: Wenn True, wird synchron gesprochen (blockiert bis
-                  `say` fertig ist, max. 4 s). Verhindert Überlagerungen
-                  bei schnellen Serien (Mount/Unmount von Volumes).
-        """
-        # Sprachausgabe in den Einstellungen deaktivierbar
+        """Spricht eine Nachricht über die macOS Text-to-Speech Funktion."""
         if not self.config.get("speech_enabled", True):
             return
         try:
@@ -18616,8 +17936,6 @@ class AnyNasPy(QMainWindow):
                 args = ["say", clean_message]
 
             if wait:
-                # Synchron, aber mit Timeout, damit ein hängender
-                # say-Prozess nicht alles blockiert.
                 try:
                     subprocess.run(args, timeout=4)
                 except subprocess.TimeoutExpired:
@@ -18625,15 +17943,15 @@ class AnyNasPy(QMainWindow):
                         "Sprachausgabe Timeout", clean_message[:50]
                     )
                 finally:
-                    # ⭐ GUI-Update nach der Sprachausgabe
                     QApplication.processEvents()
             else:
-                subprocess.Popen(args)
+                # FIX: doppeltes subprocess.Popen entfernt
                 subprocess.Popen(args)
 
             self.logger.log_action(
                 "Sprachausgabe",
-                f"[{voice or 'Standard'}{' wait' if wait else ''}] {clean_message}",
+                f"[{voice or 'Standard'}{' wait' if wait else ''}] "
+                f"{clean_message}",
             )
             self._last_say_time = time.time()
             self._last_say_message = message
@@ -18641,45 +17959,34 @@ class AnyNasPy(QMainWindow):
             self.logger.log_error("Fehler bei Sprachausgabe", str(e), e)
 
     def _strip_emojis_for_speech(self, text: str) -> str:
-        """
-        Entfernt Emojis und Symbole aus einem Text, damit die
-        macOS-Sprachausgabe sie nicht vorliest.
-
-        Beispiel:
-            "⏳ Countdown: 2 h 15 min" → "Countdown: 2 h 15 min"
-            "🎯 Ziel: Nur Mac" → "Ziel: Nur Mac"
-        """
-        import re
-
+        """Entfernt Emojis und Symbole aus einem Text."""
         if not text:
             return text
 
-        # Emoji-Bereiche + Variation Selectors + Zero-Width-Joiner
         emoji_pattern = re.compile(
             "["
-            "\U0001F300-\U0001F5FF"   # Symbole & Piktogramme
-            "\U0001F600-\U0001F64F"   # Emoticons
-            "\U0001F680-\U0001F6FF"   # Transport & Karten
-            "\U0001F700-\U0001F77F"   # Alchemie
-            "\U0001F780-\U0001F7FF"   # Geometrische Formen
-            "\U0001F800-\U0001F8FF"   # Pfeile C
-            "\U0001F900-\U0001F9FF"   # Supplemental Symbole
-            "\U0001FA00-\U0001FAFF"   # Erweiterte Symbole
-            "\U00002600-\U000026FF"   # Verschiedene Symbole (☕, ⏰, ⏳, ⏱)
-            "\U00002700-\U000027BF"   # Dingbats (✂, ✈, etc.)
-            "\U0001F000-\U0001F02F"   # Mahjong
-            "\U0001F0A0-\U0001F0FF"   # Spielkarten
-            "\U00002190-\U000021FF"   # Pfeile (→, ←, ▶, ◀)
-            "\U00002B00-\U00002BFF"   # Weitere Pfeile & Symbole
-            "\U0000FE00-\U0000FE0F"   # Variation Selectors
-            "\U0001F3FB-\U0001F3FF"   # Hauttöne
-            "\U00002000-\U0000206F"   # Typografie (Gedankenstriche etc.)
+            "\U0001F300-\U0001F5FF"
+            "\U0001F600-\U0001F64F"
+            "\U0001F680-\U0001F6FF"
+            "\U0001F700-\U0001F77F"
+            "\U0001F780-\U0001F7FF"
+            "\U0001F800-\U0001F8FF"
+            "\U0001F900-\U0001F9FF"
+            "\U0001FA00-\U0001FAFF"
+            "\U00002600-\U000026FF"
+            "\U00002700-\U000027BF"
+            "\U0001F000-\U0001F02F"
+            "\U0001F0A0-\U0001F0FF"
+            "\U00002190-\U000021FF"
+            "\U00002B00-\U00002BFF"
+            "\U0000FE00-\U0000FE0F"
+            "\U0001F3FB-\U0001F3FF"
+            "\U00002000-\U0000206F"
             "]+",
             flags=re.UNICODE,
         )
 
         cleaned = emoji_pattern.sub("", text)
-        # Mehrfache Leerzeichen zusammenfassen
         cleaned = re.sub(r"\s+", " ", cleaned)
         return cleaned.strip()
 
@@ -18687,15 +17994,6 @@ class AnyNasPy(QMainWindow):
         """Spricht den aktuellen Timer-Status mit Verzögerung."""
         target = self.config.get("auto_shutdown_target", "both")
 
-        # # ⭐ Logging zur Diagnose
-        # self.logger.log_action(
-        #     "say_timer_status aufgerufen",
-        #     f"target='{target}', "
-        #     f"server_online={getattr(self, 'server_online', '?')}, "
-        #     f"timeout_limit={self.timeout_limit}",
-        # )
-
-        # ⭐ Bei Ziel "none" keine Sprachausgabe
         if target == "none":
             self.logger.log_action(
                 "Sprachausgabe übersprungen (Ziel: none)"
@@ -18718,39 +18016,35 @@ class AnyNasPy(QMainWindow):
         else:
             message = tr("say_timer_start").format(self.timeout_limit)
 
-        # ⭐ Log welcher Text gesprochen wird
         self.logger.log_action(
             "Sprachausgabe Auto-Timer",
             f"'{message}'",
         )
 
-        # Warte 2 Sekunden und verwende die normale say_message Methode
         QTimer.singleShot(2000, lambda: self.say_message(message))
 
     def _msgbox_question(self, title: str, text: str,
                          default_no: bool = True) -> bool:
-        """
-        Zeigt eine übersetzte Ja/Nein-MessageBox.
-        Rückgabe: True wenn Ja geklickt, False sonst.
-        """
+        """Zeigt eine übersetzte Ja/Nein-MessageBox."""
         msg = QMessageBox(self)
         msg.setWindowTitle(title)
-        msg.setIcon(QMessageBox.Question)
+        msg.setIcon(QMessageBox.Icon.Question)
         msg.setText(text)
-        msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
-        msg.setDefaultButton(QMessageBox.No if default_no else QMessageBox.Yes)
-        msg.button(QMessageBox.Yes).setText(tr("btn_yes"))
-        msg.button(QMessageBox.No).setText(tr("btn_no"))
-        return msg.exec_() == QMessageBox.Yes
+        msg.setStandardButtons(
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        )
+        msg.setDefaultButton(
+            QMessageBox.StandardButton.No
+            if default_no
+            else QMessageBox.StandardButton.Yes
+        )
+        msg.button(QMessageBox.StandardButton.Yes).setText(tr("btn_yes"))
+        msg.button(QMessageBox.StandardButton.No).setText(tr("btn_no"))
+        return msg.exec() == QMessageBox.StandardButton.Yes
 
     def _refresh_all_tooltips(self):
-        """
-        Setzt alle Tooltips und Accessible-Namen neu.
-        Wird bei jedem Sprachwechsel aufgerufen, damit die
-        macOS-Accessible-Metadata (Sprache) korrekt aktualisiert wird.
-        """
+        """Setzt alle Tooltips und Accessible-Namen neu."""
         try:
-            # ─── Hauptbuttons ───
             if hasattr(self, "button1"):
                 self.button1.setToolTip(tr("tooltip_shutdown_both"))
             if hasattr(self, "button2"):
@@ -18762,54 +18056,46 @@ class AnyNasPy(QMainWindow):
             if hasattr(self, "button4"):
                 self.button4.setToolTip(tr("tooltip_start_nas"))
 
-            # ─── Zeitgeber-Button (modus-abhängig) ───
             if hasattr(self, "button_scheduled"):
-                self._update_scheduled_button_text()   # setzt auch Tooltip
+                self._update_scheduled_button_text()
 
-            # ─── Pause-Button ───
             if hasattr(self, "pause_btn"):
                 self.pause_btn.setToolTip(tr("tooltip_pause_timer"))
 
-            # ─── Stop-Button ───
             if hasattr(self, "stop_btn"):
-                # Tooltip abhängig vom Zustand
                 if self.stop_btn.isEnabled():
                     self.stop_btn.setToolTip(tr("tooltip_stop_timer"))
                 else:
                     self.stop_btn.setToolTip(tr("tooltip_stop_timer_inactive"))
                 self.pause_btn.setToolTip(tr("tooltip_pause_timer"))
 
-            # ─── Volume-Auswahl ───
             if hasattr(self, "select_all_btn"):
                 self.select_all_btn.setToolTip(tr("volumes_mount_tooltip"))
             if hasattr(self, "volumes_title_label"):
                 self.volumes_title_label.setToolTip(tr("volumes_mount_tooltip"))
 
-            # ─── Profilverwaltung ───
             if hasattr(self, "profile_selector"):
                 self.profile_selector.setToolTip(tr("config_tab_profiles"))
 
-            # ─── Settings-Button (Zahnrad) ───
-            # Der Button hat keine Instanz-Referenz, daher per findChild suchen
             for btn in self.findChildren(QPushButton):
                 if btn.objectName() == "btn_settings":
                     btn.setToolTip(tr("tooltip_settings"))
                 elif btn.objectName() == "btn_info":
                     btn.setToolTip(tr("info_title"))
 
-            # ─── Accessible-Namen (macOS VoiceOver-Sprache) ───
-            # Explizit nochmal setzen, damit die Sprachmetadata neu geschrieben wird
             if hasattr(self, "button1"):
                 self.button1.setAccessibleName(tr("btn_shutdown_both"))
             if hasattr(self, "button2"):
                 self.button2.setAccessibleName(tr("btn_shutdown_nas"))
             if hasattr(self, "button_mac_only"):
-                self.button_mac_only.setAccessibleName(tr("btn_shutdown_mac_only"))
+                self.button_mac_only.setAccessibleName(
+                    tr("btn_shutdown_mac_only")
+                )
             if hasattr(self, "button_scheduled"):
-                # Aktueller Text des Buttons ist bereits die Übersetzung
-                self.button_scheduled.setAccessibleName(self.button_scheduled.text())
+                self.button_scheduled.setAccessibleName(
+                    self.button_scheduled.text()
+                )
 
-            # Kontext-Aktualisierung (macht Qt/Mac, dass die Änderungen sichtbar werden)
             self.update()
         except Exception as e:
             self.logger.log_error(
@@ -18817,15 +18103,8 @@ class AnyNasPy(QMainWindow):
             )
 
     def update_stop_button_state(self):
-        """
-        Aktualisiert die Optik des Stop-Buttons basierend auf dem
-        aktuellen Timer-Zustand.
-
-        - Timer läuft oder pausiert → Button rot, aktiv, Icon ⏹
-        - Timer gestoppt → Button grau, inaktiv, Icon ⏹
-        """
+        """Aktualisiert die Optik des Stop-Buttons."""
         try:
-            # Ist ein Auto-Timer aktiv? (entweder laufend oder pausiert)
             timer_active = (
                 self.auto_timer.isActive()
                 or getattr(self, "timer_paused", False)
@@ -18833,17 +18112,14 @@ class AnyNasPy(QMainWindow):
             )
 
             if timer_active:
-                # Rot + aktiv
                 self.stop_btn.setObjectName("btn_stop_active")
                 self.stop_btn.setEnabled(True)
                 self.stop_btn.setToolTip(tr("tooltip_stop_timer"))
             else:
-                # Grau + inaktiv
                 self.stop_btn.setObjectName("btn_stop")
                 self.stop_btn.setEnabled(False)
                 self.stop_btn.setToolTip(tr("tooltip_stop_timer_inactive"))
 
-            # Stylesheet neu anwenden (damit objectName-Wechsel wirkt)
             self.stop_btn.style().unpolish(self.stop_btn)
             self.stop_btn.style().polish(self.stop_btn)
 
@@ -18853,26 +18129,18 @@ class AnyNasPy(QMainWindow):
             )
 
     def stop_auto_timer(self):
-        """
-        Stoppt den Auto-Timer komplett.
-        Setzt den Zähler auf 0, hebt Pause auf, aktualisiert Optik.
-        """
+        """Stoppt den Auto-Timer komplett."""
         try:
-            # Timer stoppen
             if self.auto_timer.isActive():
                 self.auto_timer.stop()
 
-            # Zustand zurücksetzen
             self.timeout_counter = 0
             self._paused_timeout_counter = 0
             self.timer_paused = False
-            # Nach Stop zeigt der Button ▶ (Neustart-Symbol),
-            # weil jetzt kein Timer läuft
             self.pause_btn.setText("▶")
 
             self.logger.log_action("Auto-Timer komplett gestoppt")
 
-            # Status-Anzeige
             self.status_label.setText(tr("timer_stopped_notice"))
             self.status_label.setStyleSheet(
                 "color: #888888; "
@@ -18885,26 +18153,15 @@ class AnyNasPy(QMainWindow):
                 "margin: 5px;"
             )
 
-            # Sprachausgabe
             self.say_message(tr("say_timer_stopped"))
-
-            # Stop-Button-Optik aktualisieren
             self.update_stop_button_state()
 
         except Exception as e:
             self.logger.log_error("Fehler beim Stoppen des Auto-Timers", str(e), e)
 
     def toggle_timer_pause(self):
-        """
-        Pausiert den Auto-Timer oder setzt ihn an der pausierten
-        Sekunde fort.
-
-        Drei Zustände:
-          - Läuft → pausieren
-          - Pausiert → an gemerkter Sekunde fortsetzen
-          - Gestoppt → Neustart mit Settings-Zeit
-        """
-        # ─── Läuft → Pausieren ───
+        """Pausiert den Auto-Timer oder setzt ihn fort."""
+        # Läuft → Pausieren
         if self.auto_timer.isActive() and not self.timer_paused:
             self._paused_timeout_counter = self.timeout_counter
             self.auto_timer.stop()
@@ -18921,11 +18178,10 @@ class AnyNasPy(QMainWindow):
             self.update_stop_button_state()
             return
 
-        # ─── Pausiert → Fortsetzen ───
+        # Pausiert → Fortsetzen
         if self.timer_paused:
             self.timer_paused = False
 
-            # Offline-Modus: WOL-Timer braucht kein Passwort
             if not self.server_online:
                 self._auto_shutdown_allowed = True
                 self.timeout_counter = self._paused_timeout_counter
@@ -18940,7 +18196,6 @@ class AnyNasPy(QMainWindow):
                 self.update_stop_button_state()
                 return
 
-            # Online-Modus: Guard-Prüfung
             if self._start_auto_timer_safe("Fortsetzen nach Pause"):
                 self.timeout_counter = self._paused_timeout_counter
                 self.pause_btn.setText("⏸")
@@ -18951,7 +18206,6 @@ class AnyNasPy(QMainWindow):
                     f"Ab Sekunde {self._paused_timeout_counter}",
                 )
             else:
-                # Konnte nicht starten (kein Passwort) → Pause beibehalten
                 self.timer_paused = True
                 self.pause_btn.setText("▶")
                 self.status_label.setText(tr("auto_timer_disabled_no_pw"))
@@ -18962,20 +18216,17 @@ class AnyNasPy(QMainWindow):
             self.update_stop_button_state()
             return
 
-        # ─── Gestoppt → Neustart mit Settings-Zeit ───
-        # (kein Timer läuft, keine Pause aktiv)
+        # Gestoppt → Neustart
         self.logger.log_action(
             "Neustart Auto-Timer mit Settings-Zeit",
             f"Verzögerung: {self.timeout_limit}s",
         )
 
-        # Auto-Timer starten (Guard prüft Voraussetzungen)
         if self._start_auto_timer_safe("Neustart aus gestopptem Zustand"):
             self.pause_btn.setText("⏸")
             self.say_timer_status()
             self.logger.log_action("Timer neu gestartet")
         else:
-            # Konnte nicht starten (kein Passwort im Online-Modus)
             self.status_label.setText(tr("auto_timer_disabled_no_pw"))
             self.logger.log_action(
                 "Neustart verweigert (keine Voraussetzungen)"
@@ -18983,36 +18234,27 @@ class AnyNasPy(QMainWindow):
 
         self.update_stop_button_state()
 
-    # ═══════════════════════════════════════════════════════════
-    # NEU v2.2.0: Zeitgesteuertes Herunterfahren
-    # ═══════════════════════════════════════════════════════════
-
     # =====================================
     # PASSWORT (sudo / ABFRAGE / KEYCHAIN)
     # =====================================
 
     def _prompt_for_mac_password(self) -> bool:
-        """
-        Zeigt einen Dialog zur Eingabe des Administrator-Passworts.
-        Speichert das Passwort im Keychain, wenn es gültig ist.
-        """
+        """Zeigt einen Dialog zur Eingabe des Administrator-Passworts."""
         while True:
             password, ok = QInputDialog.getText(
                 self,
                 tr("mac_pw_dialog_title"),
                 tr("mac_pw_dialog_message"),
-                QLineEdit.Password,
+                QLineEdit.EchoMode.Password,
                 "",
             )
 
             if not ok or not password:
-                # User hat abgebrochen
                 self.logger.log_action(
                     "Passwort-Eingabe für Mac-Shutdown abgebrochen"
                 )
                 return False
 
-            # Passwort testen
             try:
                 result = subprocess.run(
                     ["sudo", "-S", "-k", "true"],
@@ -19022,7 +18264,6 @@ class AnyNasPy(QMainWindow):
                     timeout=5,
                 )
                 if result.returncode == 0:
-                    # Gültig → im Keychain speichern
                     if MacKeychainHelper.store_password(password):
                         self.logger.log_action(
                             "Mac-Shutdown: Passwort im Keychain gespeichert"
@@ -19034,13 +18275,7 @@ class AnyNasPy(QMainWindow):
                         )
                     return True
                 else:
-                    # Falsches Passwort → nochmal fragen
-                    QMessageBox.warning(
-                        self,
-                        tr("mac_pw_dialog_title"),
-                        tr("mac_pw_wrong_password"),
-                    )
-                    # Falsches Passwort → nochmal fragen
+                    # FIX: nur EINE QMessageBox.warning (vorher doppelt)
                     QMessageBox.warning(
                         self,
                         tr("mac_pw_dialog_title"),
@@ -19049,7 +18284,6 @@ class AnyNasPy(QMainWindow):
                     self.logger.log_action(
                         "Passwort-Eingabe fehlgeschlagen (falsches Passwort)"
                     )
-                    # Schleife läuft weiter → erneut fragen
             except Exception as e:
                 self.logger.log_error(
                     "Passwort-Test fehlgeschlagen", str(e), e
@@ -19062,17 +18296,7 @@ class AnyNasPy(QMainWindow):
                 return False
 
     def _has_nopasswd_sudo(self) -> bool:
-        """
-        Prüft still, ob die NOPASSWD-sudoers-Regel greift.
-        Keine UI-Interaktion, kein Passwort.
-
-        Rückgabe:
-            True  → sudo -n true funktioniert (NOPASSWD-Regel aktiv)
-            False → NOPASSWD greift nicht, oder sudo -n nicht verfügbar
-        """
-        ### =========================================================
-        # return False # zum Testen ohne sudo simulieren return am Anfang # ???
-        ### =========================================================
+        """Prüft still, ob die NOPASSWD-sudoers-Regel greift."""
         try:
             result = subprocess.run(
                 ["sudo", "-n", "true"],
@@ -19084,11 +18308,7 @@ class AnyNasPy(QMainWindow):
             return False
 
     def _can_auto_shutdown(self) -> bool:
-        """
-        Prüft ohne UI-Interaktion, ob die Voraussetzungen für einen
-        Mac-Shutdown erfüllt sind.
-        """
-        # ⭐ Bei Ziel "none" ist kein Passwort nötig
+        """Prüft ohne UI-Interaktion, ob die Voraussetzungen erfüllt sind."""
         target = self.config.get("auto_shutdown_target", "both")
         if target == "none":
             self.logger.log_action(
@@ -19096,60 +18316,40 @@ class AnyNasPy(QMainWindow):
             )
             return True
 
-        # Bei Ziel "nas_only" ebenfalls kein Passwort nötig
         if target == "nas_only":
             self.logger.log_action(
                 "Auto-Shutdown-Check: Ziel 'nas_only' – kein Mac-Shutdown"
             )
             return True
 
-        # 1. NOPASSWD-Regel prüfen
         if self._has_nopasswd_sudo():
             self.logger.log_action(
                 "Auto-Shutdown-Check: NOPASSWD-Regel vorhanden"
             )
             return True
 
-        # 2. Keychain-Passwort prüfen
         if MacKeychainHelper.has_password():
             self.logger.log_action(
                 "Auto-Shutdown-Check: Keychain-Passwort vorhanden"
             )
             return True
 
-        # 3. Keines von beiden
         self.logger.log_action(
             "Auto-Shutdown-Check: Keine Voraussetzungen erfüllt"
         )
         return False
 
     def _ensure_mac_shutdown_prerequisites(self) -> bool:
-        """
-        Stellt sicher, dass die App den Mac herunterfahren kann.
-        Wird beim Einrichten eines Zeitgebers aufgerufen (nicht beim Auslösen!).
-
-        Ablauf:
-          1. NOPASSWD-Regel oder Keychain-Passwort vorhanden?
-             → JA:  alles gut, keine Eingabe nötig
-          2. Passwort-Dialog zeigen
-             → Speichern im Keychain
-
-        Rückgabe:
-            True  → App kann herunterfahren
-            False → User hat abgebrochen oder Passwort falsch
-        """
-        # ─── Schritt 1a: NOPASSWD-Regel prüfen (zentral) ───
+        """Stellt sicher, dass die App den Mac herunterfahren kann."""
         if self._has_nopasswd_sudo():
             self.logger.log_action(
                 "Mac-Shutdown: NOPASSWD-Regel vorhanden, kein Passwort nötig"
             )
             return True
 
-        # ─── Schritt 1b: Passwort im Keychain? ───
         existing_pw = MacKeychainHelper.get_password()
         if existing_pw:
             try:
-                # Passwort testen
                 result = subprocess.run(
                     ["sudo", "-S", "-k", "true"],
                     input=f"{existing_pw}\n",
@@ -19173,31 +18373,16 @@ class AnyNasPy(QMainWindow):
                     "Keychain-Passwort-Test fehlgeschlagen", str(e), e
                 )
 
-        # ─── Schritt 2: Passwort-Dialog ───
         return self._prompt_for_mac_password()
 
     def _check_shutdown_prerequisites_at_startup(self):
-        """
-        Prüft beim App-Start die Voraussetzungen für den Auto-Timer.
-
-        Wichtig:
-          - ONLINE (NAS läuft):  Auto-Timer würde 'both' auslösen
-                                 → Passwort nötig
-          - OFFLINE (NAS aus):   Auto-Timer löst nur 'start_nas' aus (WOL)
-                                 → Kein Passwort nötig, Timer startet direkt
-
-        Im Offline-Modus wird die Passwort-Prüfung erst beim
-        Öffnen des Zeitgeber-Dialogs oder bei einem tatsächlichen
-        Shutdown-Versuch durchgeführt.
-        """
+        """Prüft beim App-Start die Voraussetzungen für den Auto-Timer."""
         try:
-            # ⭐ Bei Ziel "none" → Timer nicht starten
             target = self.config.get("auto_shutdown_target", "both")
             if target == "none":
                 self.logger.log_action(
                     "Auto-Timer deaktiviert (Ziel: none)"
                 )
-                # Statt Timer zu starten, Hinweis im Label
                 self.status_label.setText(
                     tr("status_auto_timer_disabled")
                 )
@@ -19208,9 +18393,6 @@ class AnyNasPy(QMainWindow):
                 )
                 return
 
-            # ═══════════════════════════════════════════════════
-            # OFFLINE-MODUS: Auto-Timer darf immer starten
-            # ═══════════════════════════════════════════════════
             if not self.server_online:
                 self.logger.log_action(
                     "Auto-Timer startet (Offline-Modus, WOL-Timer)"
@@ -19218,9 +18400,6 @@ class AnyNasPy(QMainWindow):
                 self._start_auto_timer()
                 return
 
-            # ═══════════════════════════════════════════════════
-            # ONLINE-MODUS: Auto-Timer braucht Passwort für Mac-Shutdown
-            # ═══════════════════════════════════════════════════
             if self._can_auto_shutdown():
                 self.logger.log_action(
                     "Auto-Shutdown aktiviert (Voraussetzungen erfüllt)"
@@ -19228,12 +18407,10 @@ class AnyNasPy(QMainWindow):
                 self._start_auto_timer()
                 return
 
-            # Nichts vorhanden → User fragen
             self.logger.log_action(
                 "Auto-Shutdown: Voraussetzungen fehlen, frage User"
             )
 
-            # Startup Dialog
             if not self._msgbox_question(
                 tr("startup_no_pw_title"),
                 tr("startup_no_pw_message"),
@@ -19245,7 +18422,6 @@ class AnyNasPy(QMainWindow):
                 self._disable_auto_timer_with_notice()
                 return
 
-            # Passwort-Dialog
             if self._prompt_for_mac_password():
                 self.logger.log_action(
                     "Auto-Shutdown aktiviert nach Passwort-Einrichtung"
@@ -19263,48 +18439,30 @@ class AnyNasPy(QMainWindow):
                 str(e),
                 e,
             )
-            # Sicherheitshalber Auto-Timer nicht starten
             self._disable_auto_timer_with_notice()
 
     def _start_auto_timer_safe(self, reason: str = "") -> bool:
-        """
-        Zentrale Methode zum (Neu-)Start des Auto-Timers mit Guard-Prüfung.
-
-        Startet den Auto-Timer nur, wenn:
-          - kein Zeitgeber läuft
-          - Auto-Shutdown erlaubt ist (NOPASSWD oder Keychain-PW)
-          - nicht pausiert
-          - keine Operation läuft
-
-        Rückgabe:
-            True  → Timer wurde gestartet
-            False → Timer wurde NICHT gestartet (Guard hat blockiert)
-        """
-        # 1. Zeitgeber läuft? → Nicht starten
+        """Zentrale Methode zum (Neu-)Start des Auto-Timers mit Guard-Prüfung."""
         if getattr(self, "scheduled_active", False):
             self.logger.log_action(
-                "Auto-Timer nicht gestartet (Zeitgeber aktiv)",
-                reason,
+                "Auto-Timer nicht gestartet (Zeitgeber aktiv)", reason,
             )
             return False
 
-        # 2. Pausiert oder Operation läuft? → Nicht starten
-        if getattr(self, "timer_paused", False) or getattr(self, "is_operation_running", False):
+        if getattr(self, "timer_paused", False) or getattr(
+            self, "is_operation_running", False
+        ):
             self.logger.log_action(
-                "Auto-Timer nicht gestartet (pausiert oder Operation)",
-                reason,
+                "Auto-Timer nicht gestartet (pausiert oder Operation)", reason,
             )
             return False
 
-        # 3. Voraussetzungen erfüllt? → Nur dann starten
         if not self._can_auto_shutdown():
             self.logger.log_action(
-                "Auto-Timer nicht gestartet (Voraussetzungen fehlen)",
-                reason,
+                "Auto-Timer nicht gestartet (Voraussetzungen fehlen)", reason,
             )
             return False
 
-        # 4. Alles ok → starten
         self._auto_shutdown_allowed = True
         self.timeout_counter = 0
         self.auto_timer.start(1000)
@@ -19321,14 +18479,16 @@ class AnyNasPy(QMainWindow):
             self.auto_timer.start(1000)
             self.logger.log_action(
                 "Auto-Timer gestartet",
-                f"Verzögerung: {self.timeout_limit}s"
+                f"Verzögerung: {self.timeout_limit}s",
             )
             self.say_timer_status()
 
-            # ⭐ Status-Label SOFORT korrekt setzen – abhängig vom Server-Status
+            # FIX: doppelten if-Block entfernt
             try:
                 if getattr(self, "server_online", False):
-                    target = self.config.get("auto_shutdown_target", "both")
+                    target = self.config.get(
+                        "auto_shutdown_target", "both"
+                    )
                     if target == "nas_only":
                         self.status_label.setText(
                             tr("timer_shutdown_nas").format(self.timeout_limit)
@@ -19338,26 +18498,14 @@ class AnyNasPy(QMainWindow):
                             tr("timer_shutdown_mac").format(self.timeout_limit)
                         )
                     elif target == "none":
-                        # Wird nicht erreicht, weil _start_auto_timer bei "none"
-                        # gar nicht aufgerufen wird
                         pass
-                    else:
-                        self.status_label.setText(
-                            tr("timer_shutdown_both").format(self.timeout_limit)
-                        )
-                if getattr(self, "server_online", False):
-                    target = self.config.get("auto_shutdown_target", "both")
-                    if target == "nas_only":
-                        self.status_label.setText(
-                            tr("timer_shutdown_nas").format(self.timeout_limit)
-                        )
                     else:
                         self.status_label.setText(
                             tr("timer_shutdown_both").format(self.timeout_limit)
                         )
                     self.logger.log_action(
                         "Status-Label gesetzt",
-                        f"timer_shutdown, {self.timeout_limit}s"
+                        f"timer_shutdown, {self.timeout_limit}s",
                     )
                 else:
                     self.status_label.setText(
@@ -19365,7 +18513,7 @@ class AnyNasPy(QMainWindow):
                     )
                     self.logger.log_action(
                         "Status-Label gesetzt",
-                        f"timer_start, {self.timeout_limit}s"
+                        f"timer_start, {self.timeout_limit}s",
                     )
                 self.status_label.repaint()
                 QApplication.processEvents()
@@ -19376,7 +18524,6 @@ class AnyNasPy(QMainWindow):
                     label_err,
                 )
 
-            # Stop-Button-Optik aktualisieren
             if hasattr(self, "stop_btn"):
                 self.update_stop_button_state()
         except Exception as e:
@@ -19406,7 +18553,6 @@ class AnyNasPy(QMainWindow):
                 "Auto-Timer deaktiviert - kein Passwort vorhanden"
             )
 
-            # Stop-Button auf inaktiv setzen
             if hasattr(self, "stop_btn"):
                 self.stop_btn.setObjectName("btn_stop")
                 self.stop_btn.setEnabled(False)
@@ -19427,16 +18573,22 @@ class AnyNasPy(QMainWindow):
     def _open_scheduled_dialog(self):
         """Öffnet den Dialog für zeitgesteuertes Herunterfahren."""
         auto_timer_was_active = self.auto_timer.isActive()
-        self.timeout_counter = 0   # ⬅️ Zähler sofort zurücksetzen
+        self.timeout_counter = 0
         if auto_timer_was_active:
             self.auto_timer.stop()
-            self.timeout_counter = 0  # Zähler zurücksetzen
-            self.logger.log_action("Auto-Timer zurückgesetzt für Zeitgeber-Dialog")
+            self.timeout_counter = 0
+            self.logger.log_action(
+                "Auto-Timer zurückgesetzt für Zeitgeber-Dialog"
+            )
 
         try:
-            # ⭐ server_online an den Dialog übergeben
-            dialog = ScheduledShutdownDialog(self, server_online=self.server_online)
-            if dialog.exec_() == QDialog.Accepted and dialog.result_data:
+            dialog = ScheduledShutdownDialog(
+                self, server_online=self.server_online
+            )
+            if (
+                dialog.exec() == QDialog.DialogCode.Accepted
+                and dialog.result_data
+            ):
                 self._start_scheduled_shutdown(
                     target=dialog.result_data["target"],
                     total_seconds=dialog.result_data["total_seconds"],
@@ -19454,20 +18606,12 @@ class AnyNasPy(QMainWindow):
             if auto_timer_was_active and not self.timer_paused:
                 self.auto_timer.start(1000)
 
-    def _start_scheduled_shutdown(self, target: str, total_seconds: int,
-                                  caffeinate_option: str):
+    def _start_scheduled_shutdown(
+        self, target: str, total_seconds: int, caffeinate_option: str
+    ):
         """Startet den zeitgesteuerten Shutdown."""
         from datetime import datetime, timedelta
 
-       # Debug ???
-        print(f"=== _start_scheduled_shutdown ===")
-        print(f"target: {target}")
-        print(f"server_online: {self.server_online}")
-        print(f"target in (both, mac_only): {target in ('both', 'mac_only')}")
-        print(f"_has_nopasswd_sudo(): {self._has_nopasswd_sudo()}")
-        print(f"MacKeychainHelper.has_password(): {MacKeychainHelper.has_password()}")
-
-        # ⭐ Sicherheitsnetz: NAS-Ziele im Offline-Modus auf "mac_only" umbiegen
         if not self.server_online and target in ("both", "nas_only"):
             self.logger.log_action(
                 "Zeitgeber: NAS offline, Ziel umgebogen",
@@ -19475,11 +18619,8 @@ class AnyNasPy(QMainWindow):
             )
             target = "mac_only"
 
-        # ⭐ Passwort-Vorbereitung für den Mac-Shutdown
-        # Nur nötig, wenn der Mac tatsächlich heruntergefahren wird
         if target in ("both", "mac_only"):
             if not self._ensure_mac_shutdown_prerequisites():
-                # User hat abgebrochen → Zeitgeber nicht starten
                 self.logger.log_action(
                     "Zeitgeber abgebrochen: Passwort-Voraussetzung nicht erfüllt"
                 )
@@ -19491,10 +18632,11 @@ class AnyNasPy(QMainWindow):
                 return
 
         self.scheduled_target_action = target
-        self.scheduled_target_time = datetime.now() + timedelta(seconds=total_seconds)
+        self.scheduled_target_time = datetime.now() + timedelta(
+            seconds=total_seconds
+        )
         self.scheduled_active = True
 
-        # ⭐ Auto-Timer deaktivieren, solange der Zeitgeber läuft
         self._auto_shutdown_allowed = False
         if self.auto_timer.isActive():
             self.auto_timer.stop()
@@ -19503,11 +18645,7 @@ class AnyNasPy(QMainWindow):
             "Auto-Timer deaktiviert (Zeitgeber aktiv)",
             f"Ziel: {target}",
         )
-        # Auto-Timer pausieren, solange der Zeitgeber läuft
-        if self.auto_timer.isActive():
-            self.auto_timer.stop()
-        self.timeout_counter = 0
-        # Pause- und Stop-Button ausblenden, solange Zeitgeber läuft
+
         self.pause_btn.setVisible(False)
         self.pause_btn.setEnabled(False)
         self.stop_btn.setVisible(False)
@@ -19515,23 +18653,21 @@ class AnyNasPy(QMainWindow):
         self.logger.log_action("Auto-Timer pausiert (Zeitgeber aktiv)")
         self.scheduled_last_voice_time = None
 
-        # caffeinate starten
         if caffeinate_option and caffeinate_option != "off":
             self._start_scheduled_caffeinate(caffeinate_option)
 
-        # Timer ticken lassen
         self.scheduled_timer.start(1000)
 
-        # Button-Zustand ändern
         self.button_scheduled.setText(tr("btn_cancel_scheduled"))
         self.button_scheduled.setToolTip(tr("tooltip_cancel_scheduled"))
         self.button_scheduled.setObjectName("btn_scheduled_active")
         self.button_scheduled.style().unpolish(self.button_scheduled)
         self.button_scheduled.style().polish(self.button_scheduled)
 
-        # Info an User
         duration_str = self._format_duration(total_seconds)
-        end_time_str = self.scheduled_target_time.strftime("%d.%m.%Y %H:%M:%S")
+        end_time_str = self.scheduled_target_time.strftime(
+            "%d.%m.%Y %H:%M:%S"
+        )
         target_names = {
             "both": tr("sched_target_both"),
             "nas_only": tr("sched_target_nas"),
@@ -19546,12 +18682,9 @@ class AnyNasPy(QMainWindow):
             f"Ende: {end_time_str}, caffeinate: {caffeinate_option}",
         )
 
-        # Für die Sprachausgabe: menschenlesbare Dauer
         duration_spoken = self._format_duration_spoken(total_seconds)
 
-        # Ziel-spezifische Sprachausgabe
         if target == "coffee":
-            # Bei "Nichts tun" hängt der Text von der caffeinate-Option ab
             voice_key_map = {
                 "-i -m -s": "sched_voice_nothing_ims",
                 "-i -m": "sched_voice_nothing_im",
@@ -19578,7 +18711,9 @@ class AnyNasPy(QMainWindow):
         QMessageBox.information(
             self,
             tr("sched_dialog_title"),
-            tr("sched_started").format(target_name, duration_str, end_time_str),
+            tr("sched_started").format(
+                target_name, duration_str, end_time_str
+            ),
         )
 
         self._update_scheduled_status_label()
@@ -19594,10 +18729,13 @@ class AnyNasPy(QMainWindow):
             )
             self.logger.log_action(
                 "caffeinate gestartet",
-                f"Optionen: {option} (PID: {self.scheduled_caffeinate_proc.pid})",
+                f"Optionen: {option} "
+                f"(PID: {self.scheduled_caffeinate_proc.pid})",
             )
         except Exception as e:
-            self.logger.log_error("caffeinate-Start fehlgeschlagen", str(e), e)
+            self.logger.log_error(
+                "caffeinate-Start fehlgeschlagen", str(e), e
+            )
             QMessageBox.warning(
                 self,
                 tr("sched_dialog_title"),
@@ -19615,7 +18753,9 @@ class AnyNasPy(QMainWindow):
                     self.scheduled_caffeinate_proc.kill()
                 self.logger.log_action("caffeinate beendet")
             except Exception as e:
-                self.logger.log_error("caffeinate-Beenden fehlgeschlagen", str(e), e)
+                self.logger.log_error(
+                    "caffeinate-Beenden fehlgeschlagen", str(e), e
+                )
             finally:
                 self.scheduled_caffeinate_proc = None
 
@@ -19629,8 +18769,6 @@ class AnyNasPy(QMainWindow):
 
         self.scheduled_active = False
 
-        # ⭐ Auto-Timer wieder erlauben
-        # (Guard prüft Voraussetzungen und startet ggf.)
         if self._start_auto_timer_safe("Zeitgeber abgebrochen"):
             self.logger.log_action("Auto-Timer wieder aktiviert")
         else:
@@ -19638,7 +18776,6 @@ class AnyNasPy(QMainWindow):
                 "Auto-Timer nicht reaktiviert (Voraussetzungen fehlen)"
             )
 
-        # Pause- und Stop-Button wieder anzeigen
         self.pause_btn.setVisible(True)
         self.pause_btn.setEnabled(True)
         self.stop_btn.setVisible(True)
@@ -19656,9 +18793,6 @@ class AnyNasPy(QMainWindow):
         self.say_message(tr("sched_voice_cancelled"))
         self.logger.log_action("Zeitgeber abgebrochen")
 
-        # Serverstatus neu prüfen — das ruft handleOnline/handleOffline auf
-        # und setzt timeout_limit korrekt. Der Auto-Timer-Start erfolgt dann
-        # über handleOnline/handleOffline.
         self.checkServerStatus()
 
     def _scheduled_tick(self):
@@ -19669,7 +18803,9 @@ class AnyNasPy(QMainWindow):
         from datetime import datetime
 
         now = datetime.now()
-        remaining_seconds = int((self.scheduled_target_time - now).total_seconds())
+        remaining_seconds = int(
+            (self.scheduled_target_time - now).total_seconds()
+        )
 
         if remaining_seconds <= 0:
             self._trigger_scheduled_shutdown()
@@ -19683,13 +18819,16 @@ class AnyNasPy(QMainWindow):
             elapsed = (now - self.scheduled_last_voice_time).total_seconds()
             if elapsed >= self.scheduled_voice_interval:
                 duration_str = self._format_duration(remaining_seconds)
-                self.say_message(tr("status_scheduled_active").format(duration_str))
+                self.say_message(
+                    tr("status_scheduled_active").format(duration_str)
+                )
                 self.scheduled_last_voice_time = now
 
     def _update_scheduled_status_label(self, remaining_seconds: int = None):
         """Aktualisiert das Status-Label mit dem Countdown."""
         if remaining_seconds is None and self.scheduled_target_time:
             from datetime import datetime
+
             remaining_seconds = int(
                 (self.scheduled_target_time - datetime.now()).total_seconds()
             )
@@ -19699,7 +18838,8 @@ class AnyNasPy(QMainWindow):
         duration_str = self._format_duration(remaining_seconds)
         end_str = (
             self.scheduled_target_time.strftime("%d.%m. %H:%M")
-            if self.scheduled_target_time else "?"
+            if self.scheduled_target_time
+            else "?"
         )
 
         target_names = {
@@ -19710,7 +18850,6 @@ class AnyNasPy(QMainWindow):
         }
         target_name = target_names.get(self.scheduled_target_action, "?")
 
-        # ⭐ Für "Nichts herunterfahren" einen anderen Text verwenden
         if self.scheduled_target_action == "coffee":
             label_text = tr("sched_countdown_coffee_label").format(
                 duration_str, end_str
@@ -19720,9 +18859,7 @@ class AnyNasPy(QMainWindow):
                 duration_str, end_str
             )
 
-        self.status_label.setText(
-            label_text + f"  •  {target_name}"
-        )
+        self.status_label.setText(label_text + f"  •  {target_name}")
         self.status_label.setStyleSheet(
             "color: #FFD700; "
             "font-size: 13px; "
@@ -19736,15 +18873,11 @@ class AnyNasPy(QMainWindow):
 
     def _update_scheduled_button_text(self):
         """Aktualisiert den Text des Zeitgeber-Buttons je nach Modus und Status."""
-        # Defensive Prüfung: Während der Initialisierung existieren die
-        # Attribute noch nicht zwingend. In diesem Fall nichts tun –
-        # der Aufruf erfolgt dann erneut in handleOnline/handleOffline.
         if not hasattr(self, "button_scheduled"):
             return
         if not hasattr(self, "scheduled_active"):
             return
         if not hasattr(self, "server_online"):
-            # Server-Status noch nicht ermittelt: neutraler Standard-Text
             self.button_scheduled.setText(tr("btn_scheduled_shutdown"))
             self.button_scheduled.setToolTip(tr("tooltip_scheduled_shutdown"))
             return
@@ -19756,17 +18889,25 @@ class AnyNasPy(QMainWindow):
             self.button_scheduled.setText(tr("btn_scheduled_shutdown"))
             self.button_scheduled.setToolTip(tr("tooltip_scheduled_shutdown"))
         else:
-            self.button_scheduled.setText(tr("btn_scheduled_shutdown_offline"))
-            self.button_scheduled.setToolTip(tr("tooltip_scheduled_shutdown_offline"))
+            self.button_scheduled.setText(
+                tr("btn_scheduled_shutdown_offline")
+            )
+            self.button_scheduled.setToolTip(
+                tr("tooltip_scheduled_shutdown_offline")
+            )
 
     def _update_scheduled_button_tooltip(self):
         """Aktualisiert nur den Tooltip des Zeitgeber-Buttons."""
         if self.scheduled_active:
             self.button_scheduled.setToolTip(tr("tooltip_cancel_scheduled"))
         elif self.server_online:
-            self.button_scheduled.setToolTip(tr("tooltip_scheduled_shutdown"))
+            self.button_scheduled.setToolTip(
+                tr("tooltip_scheduled_shutdown")
+            )
         else:
-            self.button_scheduled.setToolTip(tr("tooltip_scheduled_shutdown_offline"))
+            self.button_scheduled.setToolTip(
+                tr("tooltip_scheduled_shutdown_offline")
+            )
 
     def _trigger_scheduled_shutdown(self):
         """Wird aufgerufen, wenn die Zeit abgelaufen ist."""
@@ -19776,10 +18917,8 @@ class AnyNasPy(QMainWindow):
         target = self.scheduled_target_action
         self.scheduled_active = False
 
-        # ⭐ Auto-Timer wieder erlauben (Guard prüft Voraussetzungen)
-        self._auto_shutdown_allowed = False  # Wird von _start_auto_timer_safe gesetzt
+        self._auto_shutdown_allowed = False
 
-        # Pause- und Stop-Button wieder anzeigen
         self.pause_btn.setVisible(True)
         self.pause_btn.setEnabled(True)
         self.stop_btn.setVisible(True)
@@ -19797,13 +18936,13 @@ class AnyNasPy(QMainWindow):
         self.logger.log_action("Zeitgeber abgelaufen", f"Ziel: {target}")
 
         if target in ("both", "nas_only", "mac_only"):
-            # Auto-Timer STOPPEN, damit handleChoice freie Bahn hat
             if self.auto_timer.isActive():
                 self.auto_timer.stop()
-            self.say_message(tr("status_scheduled_triggered").format(target))
+            self.say_message(
+                tr("status_scheduled_triggered").format(target)
+            )
             self.handleChoice(target, auto_triggered=True)
         elif target == "coffee":
-            # Kein Shutdown → Auto-Timer wieder starten (Guard-geprüft)
             self.logger.log_action(
                 "Zeitgeber abgelaufen - nichts zu tun (Ziel: nothing)"
             )
@@ -19831,28 +18970,31 @@ class AnyNasPy(QMainWindow):
         return " ".join(parts)
 
     def _format_duration_spoken(self, total_seconds: int) -> str:
-        """
-        Formatiert Sekunden in eine für die Sprachausgabe geeignete Form.
-        Beispiel: 178200 -> "2 Tagen, 1 Stunde und 30 Minuten"
-        """
+        """Formatiert Sekunden für die Sprachausgabe."""
         total_seconds = max(0, int(total_seconds))
 
         days = total_seconds // 86400
         hours = (total_seconds % 86400) // 3600
         minutes = (total_seconds % 3600) // 60
 
-        def unit(value, singular, plural):
-            return f"{value} {singular if value == 1 else plural}"
-
         parts = []
         if days > 0:
-            parts.append(f"{days} {tr('duration_day' if days == 1 else 'duration_days')}")
+            parts.append(
+                f"{days} {tr('duration_day' if days == 1 else 'duration_days')}"
+            )
         if hours > 0:
-            parts.append(f"{hour} {tr('duration_hour' if hours == 1 else 'duration_hours')}")
+            # FIX: "hour" → "hours" (NameError behoben)
+            parts.append(
+                f"{hours} "
+                f"{tr('duration_hour' if hours == 1 else 'duration_hours')}"
+            )
         if minutes > 0 or not parts:
             if minutes == 0 and not parts:
                 minutes = max(1, total_seconds // 60)
-            parts.append(f"{minutes} {tr('duration_minute' if minutes == 1 else 'duration_minutes')}")
+            parts.append(
+                f"{minutes} "
+                f"{tr('duration_minute' if minutes == 1 else 'duration_minutes')}"
+            )
 
         if len(parts) == 1:
             return parts[0]
@@ -19869,6 +19011,16 @@ class AnyNasPy(QMainWindow):
         """Prüft, ob der NAS-Server erreichbar ist."""
         try:
             nas_ip = self.config.get("nas_ip")
+
+            # FIX: nas_ip kann None sein → Fallback auf offline
+            if not nas_ip:
+                self.logger.log_error(
+                    "Serverstatus-Prüfung: keine NAS-IP konfiguriert"
+                )
+                self.server_online = False
+                self.handleOffline()
+                return
+
             self.logger.log_action("Prüfe Serverstatus", f"IP: {nas_ip}")
             self.status_label.setText(tr("status_checking"))
             QApplication.processEvents()
@@ -19894,11 +19046,15 @@ class AnyNasPy(QMainWindow):
 
             except Exception as e:
                 self.server_online = False
-                self.logger.log_error("Ping fehlgeschlagen", f"IP: {nas_ip}", e)
+                self.logger.log_error(
+                    "Ping fehlgeschlagen", f"IP: {nas_ip}", e
+                )
                 self.handleOffline()
 
         except Exception as e:
-            self.logger.log_error("Fehler bei Serverstatus-Prüfung", str(e), e)
+            self.logger.log_error(
+                "Fehler bei Serverstatus-Prüfung", str(e), e
+            )
             self.server_online = False
             self.handleOffline()
 
@@ -19907,25 +19063,23 @@ class AnyNasPy(QMainWindow):
         try:
             self.logger.log_action("Server online - Normalmodus aktiv")
 
-            # 1. ZUERST die Statusmeldung
             self.say_message(tr("say_server_online"))
             self.status_label.setText(tr("status_online"))
             self.status_label.setStyleSheet(
-                "color: #4CAF50; font-size: 14px; font-weight: bold; padding: 10px;"
+                "color: #4CAF50; font-size: 14px; font-weight: bold; "
+                "padding: 10px;"
             )
 
-            # 2. GUI aktualisieren
             self.volumes_title_label.setText(tr("volumes_title"))
             self.volumes_title_label.setStyleSheet(
                 "font-weight: bold; color: #4CAF50;"
             )
 
-            # ⭐ v2.3.0: Alle Volumes gleich behandeln (kein Haupt-Volume mehr)
             for volume_name, checkbox in self.volume_checkboxes.items():
                 checkbox.setEnabled(True)
                 checkbox.stateChanged.connect(
-                    lambda state, v=volume_name: self.on_volume_checkbox_changed(
-                        v, state
+                    lambda state, v=volume_name: (
+                        self.on_volume_checkbox_changed(v, state)
                     )
                 )
 
@@ -19934,7 +19088,6 @@ class AnyNasPy(QMainWindow):
             self.button2.setFocus()
             self.update_checkbox_status()
 
-            # 3. Timer-Limit für Auto-Shutdown setzen
             self.timeout_counter = 0
             self.timeout_limit = self.config.get("auto_shutdown_delay", 120)
 
@@ -19943,7 +19096,6 @@ class AnyNasPy(QMainWindow):
                 f"Verzögerung: {self.timeout_limit}s",
             )
 
-            # ⭐ Status-Label sofort aktualisieren (Ziel-abhängig)
             target = self.config.get("auto_shutdown_target", "both")
             if target == "nas_only":
                 self.status_label.setText(
@@ -19962,7 +19114,6 @@ class AnyNasPy(QMainWindow):
                     tr("timer_shutdown_both").format(self.timeout_limit)
                 )
 
-            # 4. Auto-Timer starten — nur wenn Ziel ≠ "none"
             if target != "none":
                 if self._start_auto_timer_safe("handleOnline"):
                     self.say_timer_status()
@@ -19976,7 +19127,6 @@ class AnyNasPy(QMainWindow):
                     "Auto-Timer nicht gestartet (Ziel: none)"
                 )
 
-            # 5. Auto-Timer-Status nur ansagen, wenn kein Zeitgeber läuft
             if not getattr(self, "scheduled_active", False):
                 self.say_timer_status()
             else:
@@ -19996,20 +19146,17 @@ class AnyNasPy(QMainWindow):
         try:
             self.logger.log_action("Server offline")
 
-            # 1. ZUERST die Statusmeldung
             self.say_message(tr("say_server_offline"))
             self.status_label.setText(tr("status_offline"))
             self.status_label.setStyleSheet(
                 "color: #f44336; font-weight: bold; padding: 10px;"
             )
 
-            # 2. GUI aktualisieren
             self.volumes_title_label.setText(tr("volumes_title_offline"))
             self.volumes_title_label.setStyleSheet(
                 "font-weight: bold; color: #888888;"
             )
 
-            # ⭐ v2.3.0: Alle Volumes gleich behandeln (kein Haupt-Volume mehr)
             for volume_name, checkbox in self.volume_checkboxes.items():
                 checkbox.setEnabled(True)
                 checkbox.setToolTip(tr("volumes_mount_tooltip"))
@@ -20021,7 +19168,6 @@ class AnyNasPy(QMainWindow):
             self.showAllButtons()
             self.button4.setFocus()
 
-            # 3. Timer-Limit für Auto-Start setzen
             self.timeout_counter = 0
             self.timeout_limit = self.config.get("auto_start_delay", 120)
 
@@ -20030,7 +19176,6 @@ class AnyNasPy(QMainWindow):
                 f"Verzögerung: {self.timeout_limit}s",
             )
 
-            # ⭐ Status-Label sofort aktualisieren
             target = self.config.get("auto_shutdown_target", "both")
             if target == "none":
                 self.status_label.setText(
@@ -20041,7 +19186,6 @@ class AnyNasPy(QMainWindow):
                     tr("timer_start").format(self.timeout_limit)
                 )
 
-            # 4. Auto-Timer starten — im Offline-Modus (WOL) immer
             self._auto_shutdown_allowed = True
             self.timeout_counter = 0
             self.auto_timer.start(1000)
@@ -20049,7 +19193,6 @@ class AnyNasPy(QMainWindow):
                 "Auto-Timer gestartet (Offline, WOL-Timer)"
             )
 
-            # 5. Auto-Timer-Status nur ansagen, wenn kein Zeitgeber läuft
             if not getattr(self, "scheduled_active", False):
                 self.say_timer_status()
             else:
@@ -20066,15 +19209,12 @@ class AnyNasPy(QMainWindow):
 
     def autoSelect(self):
         """Wird jede Sekunde aufgerufen und löst Auto-Aktion nach Timeout aus."""
-        # Nicht ausführen, wenn ein Zeitgeber läuft
         if getattr(self, "scheduled_active", False):
             return
 
-        # Nicht ausführen, wenn Auto-Shutdown nicht erlaubt ist
         if not getattr(self, "_auto_shutdown_allowed", False):
             return
 
-        # Nicht ausführen, wenn pausiert
         if self.timer_paused:
             return
 
@@ -20083,10 +19223,8 @@ class AnyNasPy(QMainWindow):
             remaining = int(self.timeout_limit) - self.timeout_counter
 
             if self.server_online:
-                # ─── ONLINE: Auto-Shutdown ───
                 target = self.config.get("auto_shutdown_target", "both")
 
-                # ⭐ Bei "none" sollte der Timer nicht laufen — abstellen
                 if target == "none":
                     self.auto_timer.stop()
                     self.logger.log_action(
@@ -20094,7 +19232,6 @@ class AnyNasPy(QMainWindow):
                     )
                     return
 
-                # ⭐ Ziel-abhängiger Text
                 if target == "nas_only":
                     self.status_label.setText(
                         tr("timer_shutdown_nas").format(remaining)
@@ -20114,7 +19251,6 @@ class AnyNasPy(QMainWindow):
                         "Auto-Shutdown ausgelöst",
                         f"Timeout erreicht, Ziel: {target}",
                     )
-                    # ⭐ Ziel-abhängige Aktion
                     if target == "nas_only":
                         self.handleChoice("nas_only", auto_triggered=True)
                     elif target == "mac_only":
@@ -20122,7 +19258,6 @@ class AnyNasPy(QMainWindow):
                     else:
                         self.handleChoice("both", auto_triggered=True)
             else:
-                # ─── OFFLINE: Auto-Start ───
                 self.status_label.setText(
                     tr("timer_start").format(remaining)
                 )
@@ -20134,13 +19269,1490 @@ class AnyNasPy(QMainWindow):
                     self.handleChoice("start_nas", auto_triggered=True)
                     self.pause_btn.setVisible(False)
 
-            # ─── Stop-Button-Zustand aktualisieren ───
-            # KEIN status_label.setText hier!
             if hasattr(self, "stop_btn"):
                 self.update_stop_button_state()
 
         except Exception as e:
             self.logger.log_error("Fehler im Auto-Select Timer", str(e), e)
+
+    # ==============================
+    # SERVERBEREITSCHAFT
+    # ==============================
+
+    def waitForServerStart(self):
+        """Startet einen Thread, der auf Server-Start wartet."""
+        if hasattr(self, "wait_thread") and self.wait_thread.is_alive():
+            self.logger.log_action(
+                "Warte-Thread läuft bereits – kein zweiter Start"
+            )
+            return
+
+        self._server_up_processed = False
+
+        self.wait_thread = threading.Thread(target=self._waitForServer)
+        self.wait_thread.daemon = True
+        self.wait_thread.start()
+        self.logger.log_action("Warte-Thread gestartet")
+
+    def _waitForServer(self):
+        """Thread-Funktion: Prüft regelmäßig, ob Server online ist.
+
+        FIX: Statt QMetaObject.invokeMethod + Q_ARG (in PySide6 nicht
+        verfügbar) werden die Klassen-Signale _sig_progress,
+        _sig_server_is_up und _sig_server_timeout emittiert. Qt
+        sorgt automatisch dafür, dass die verbundenen Slots im
+        Main-Thread ausgeführt werden (AutoConnection).
+        """
+        try:
+            nas_ip = self.config.get("nas_ip")
+
+            # FIX: nas_ip kann None sein
+            if not nas_ip:
+                self.logger.log_error(
+                    "Warte-Thread: keine NAS-IP konfiguriert"
+                )
+                self._sig_server_timeout.emit()
+                return
+
+            total_wait = self.config.get("wol_wait_time", 180)
+            check_interval = 10
+            waited = 0
+
+            self.logger.log_action(
+                "Warte auf Serverstart", f"Max: {total_wait}s"
+            )
+            time.sleep(30)
+            waited = 30
+
+            # FIX: Signal statt QMetaObject.invokeMethod
+            self._sig_progress.emit(40)
+
+            while waited < total_wait:
+                try:
+                    result = subprocess.run(
+                        ["ping", "-c", "2", "-t", "3", nas_ip],
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                    )
+
+                    if result.returncode == 0 and "bytes from" in result.stdout:
+                        self.logger.log_action(
+                            "Server startet", f"Erreichbar nach {waited}s"
+                        )
+                        # FIX: Signal statt QMetaObject.invokeMethod
+                        self._sig_server_is_up.emit()
+                        return
+                except Exception as e:
+                    self.logger.log_error(
+                        "Ping während Wartezeit fehlgeschlagen", str(e), e
+                    )
+
+                progress = 40 + int((waited / total_wait) * 40)
+                self._sig_progress.emit(progress)
+
+                time.sleep(check_interval)
+                waited += check_interval
+
+            self.logger.log_error(
+                "Serverstart timeout",
+                f"Nach {total_wait}s nicht erreichbar",
+            )
+            self._sig_server_timeout.emit()
+        except Exception as e:
+            self.logger.log_error("Fehler im Wartethread", str(e), e)
+
+    @Slot()
+    def serverIsUp(self):
+        """Wird aufgerufen, wenn Server erfolgreich gestartet wurde."""
+        if getattr(self, "_server_up_processed", False):
+            self.logger.log_action(
+                "serverIsUp: bereits verarbeitet – ignoriert"
+            )
+            return
+
+        self._server_up_processed = True
+        try:
+            self.logger.log_action("Server erfolgreich gestartet")
+            self.say_message(tr("say_server_reachable"))
+
+            smb_wait = self.config.get("smb_wait_time", 30)
+            self.status_label.setText(
+                tr("status_waiting_smb").format(smb_wait)
+            )
+            self.status_label.repaint()
+            QApplication.processEvents()
+
+            if self.progress_bar:
+                self.progress_bar.setValue(70)
+
+            QTimer.singleShot(
+                smb_wait * 1000, self._mountVolumesAfterDelay
+            )
+        except Exception as e:
+            self.is_operation_running = False
+            self.logger.log_error("Fehler in serverIsUp", str(e), e)
+
+    @Slot()
+    def serverTimeout(self):
+        """Wird aufgerufen, wenn Server-Start timeoutet."""
+        try:
+            self.logger.log_action("Serverstart timeout")
+            self.say_message(tr("say_server_timeout"))
+            self.status_label.setText(tr("status_timeout"))
+            self.is_operation_running = False
+            QTimer.singleShot(3000, self.close)
+        except Exception as e:
+            self.is_operation_running = False
+            self.logger.log_error("Fehler in serverTimeout", str(e), e)
+
+    # ========================================
+    # VOLUME-MANAGEMENT
+    # ========================================
+
+    def on_volume_checkbox_changed(self, volume_name, state):
+        """Wird aufgerufen, wenn Volume-Checkbox geändert wird."""
+        try:
+            if hasattr(self, "auto_timer"):
+                self.auto_timer.stop()
+
+            QTimer.singleShot(
+                300,
+                lambda: self.process_volume_change(volume_name, state),
+            )
+        except Exception as e:
+            self.logger.log_error(
+                "Fehler in on_volume_checkbox_changed", str(e), e
+            )
+
+    def get_main_volume(self):
+        """Gibt das erste Volume aus der Volume-Liste zurück (Kompatibilität)."""
+        if self.all_volumes:
+            return self.all_volumes[0]
+        return ""
+
+    def process_volume_change(self, volume_name, state):
+        """Verarbeitet Volume-Änderungen (Mounten/Auswerfen)."""
+        try:
+            if state:
+                self.logger.log_action("Volume mounten", volume_name)
+                self.status_label.setText(
+                    tr("status_mounting_volume").format(volume_name)
+                )
+                success = self.mount_single_volume(volume_name)
+                if not success:
+                    self.logger.log_error(
+                        "Volume mounten fehlgeschlagen", volume_name
+                    )
+                    self.say_message(tr("say_mount_error"))
+                    self.status_label.setText(
+                        tr("status_error").format(volume_name)
+                    )
+                else:
+                    self.logger.log_action(
+                        "Volume gemountet", volume_name
+                    )
+                    self.say_message(
+                        tr("say_mount_volume").format(volume_name)
+                    )
+                    self.status_label.setText(
+                        tr("status_mounted").format(volume_name)
+                    )
+            else:
+                self.logger.log_action("Volume auswerfen", volume_name)
+                self.say_message(
+                    tr("say_unmount_volume").format(volume_name)
+                )
+                self.status_label.setText(
+                    tr("status_unmounting").format(volume_name)
+                )
+                success = self.unmount_single_volume(volume_name)
+                if not success:
+                    self.logger.log_error(
+                        "Volume auswerfen fehlgeschlagen", volume_name
+                    )
+                    self.say_message(tr("say_unmount_error"))
+                    self.status_label.setText(
+                        tr("status_error_unmount").format(volume_name)
+                    )
+                else:
+                    self.logger.log_action(
+                        "Volume ausgewerfen", volume_name
+                    )
+                    self.status_label.setText(
+                        tr("status_unmounted").format(volume_name)
+                    )
+        except Exception as e:
+            self.logger.log_error(
+                "Fehler in process_volume_change", str(e), e
+            )
+
+    def toggle_all_volumes(self, checked):
+        """Schaltet alle Volumes gleichzeitig um."""
+        for volume_name, checkbox in self.volume_checkboxes.items():
+            if checked and not checkbox.isChecked():
+                checkbox.setChecked(True)
+            elif not checked and checkbox.isChecked():
+                checkbox.setChecked(False)
+
+    def update_checkbox_status(self):
+        """Aktualisiert Checkbox-Status basierend auf gemounteten Volumes."""
+        try:
+            mount_result = subprocess.run(
+                ["mount"], capture_output=True, text=True
+            )
+            mounted_text = mount_result.stdout
+
+            for volume_name, checkbox in self.volume_checkboxes.items():
+                is_mounted = volume_name in mounted_text
+                checkbox.blockSignals(True)
+                checkbox.setChecked(is_mounted)
+                checkbox.blockSignals(False)
+
+            self.logger.log_action("Checkbox-Status aktualisiert")
+        except Exception as e:
+            self.logger.log_error(
+                "Fehler in update_checkbox_status", str(e), e
+            )
+
+    def _mountVolumesAfterDelay(self):
+        """Mountet Volumes nach Verzögerung."""
+        if getattr(self, "_mounting_in_progress", False):
+            self.logger.log_action(
+                "Mount bereits im Gange – Doppelanforderung ignoriert"
+            )
+            return
+
+        self._mounting_in_progress = True
+        try:
+            self.logger.log_action("Starte Volume-Mounting")
+            self.status_label.setText(tr("status_mounting"))
+
+            # FIX: startup_volumes kann fehlen → Fallback auf leere Liste
+            volumes_to_mount = list(getattr(self, "startup_volumes", []))
+
+            if not volumes_to_mount:
+                self.logger.log_action(
+                    "Keine Volumes zum Mounten ausgewählt"
+                )
+                self.say_message(tr("say_mount_failed"))
+                self.status_label.setText(tr("status_mount_failed"))
+                self.is_operation_running = False
+                self._mounting_in_progress = False
+                QTimer.singleShot(2000, self.close)
+                return
+
+            success_count = 0
+            self.progress_bar.setValue(70)
+
+            mount_retries = self.config.get("mount_retries", 3)
+            total_volumes = len(volumes_to_mount)
+
+            for i, volume_name in enumerate(volumes_to_mount):
+                self.status_label.setText(
+                    tr("status_mounting_progress").format(
+                        i + 1, total_volumes, volume_name
+                    )
+                )
+                self.status_label.repaint()
+                QApplication.processEvents()
+
+                success = self.mount_single_volume_with_retry(
+                    volume_name, retries=mount_retries
+                )
+
+                if success:
+                    success_count += 1
+                    self.logger.log_action(
+                        "Volume erfolgreich gemountet", volume_name
+                    )
+                    self.status_label.setText(
+                        tr("status_mounted_progress").format(
+                            i + 1, total_volumes, volume_name
+                        )
+                    )
+                    self.status_label.repaint()
+                    QApplication.processEvents()
+                    self.say_message(
+                        tr("say_mount_volume").format(volume_name)
+                    )
+                    QApplication.processEvents()
+                else:
+                    self.logger.log_error(
+                        "Volume mounten fehlgeschlagen", volume_name
+                    )
+                    self.status_label.setText(
+                        tr("status_mount_failed_volume").format(volume_name)
+                    )
+                    self.status_label.repaint()
+                    QApplication.processEvents()
+
+                progress = 70 + int(((i + 1) / total_volumes) * 30)
+                self.progress_bar.setValue(progress)
+                QApplication.processEvents()
+                time.sleep(3)
+
+            self.progress_bar.setValue(100)
+            if success_count > 0:
+                self.logger.log_action(
+                    "Volume-Mounting abgeschlossen",
+                    f"{success_count} von {total_volumes} erfolgreich",
+                )
+                self.status_label.setText(
+                    f"{success_count} von {total_volumes} Volumes gemountet ✓"
+                )
+            else:
+                self.logger.log_error(
+                    "Volume-Mounting komplett fehlgeschlagen"
+                )
+                self.say_message(tr("say_mount_failed"))
+                self.status_label.setText(tr("status_mount_failed"))
+
+            self.is_operation_running = False
+            self._mounting_in_progress = False
+            QTimer.singleShot(2000, self.close)
+        except Exception as e:
+            self.logger.log_error(
+                "Fehler in _mountVolumesAfterDelay", str(e), e
+            )
+            self.is_operation_running = False
+            self._mounting_in_progress = False
+
+    def _is_smb_port_open(self, nas_ip: str, timeout: int = 3) -> bool:
+        """Prüft, ob der SMB-Port (445) auf dem NAS erreichbar ist."""
+        try:
+            result = subprocess.run(
+                ["nc", "-z", "-w", str(timeout), nas_ip, "445"],
+                capture_output=True,
+                text=True,
+                timeout=timeout + 2,
+            )
+            return result.returncode == 0
+        except Exception:
+            return False
+
+    def mount_single_volume(self, volume_name):
+        """Mountet ein einzelnes Volume über SMB."""
+        try:
+            nas_user = self.config.get("nas_user")
+            nas_ip = self.config.get("nas_ip")
+
+            smb_url = f"smb://{nas_user}@{nas_ip}/{volume_name}"
+            apple_script = (
+                f'try\n'
+                f'  mount volume "{smb_url}"\n'
+                f'  return "success"\n'
+                f'on error err\n'
+                f'  return "error"\n'
+                f'end try'
+            )
+
+            result = subprocess.run(
+                ["osascript", "-e", apple_script],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+
+            return "success" in result.stdout
+        except Exception as e:
+            self.logger.log_error(
+                "mount_single_volume Fehler", f"{volume_name}: {e}", e
+            )
+            return False
+
+    def mount_single_volume_with_retry(self, volume_name, retries=3):
+        """Mountet ein Volume mit Wiederholungsversuchen."""
+        nas_user = self.config.get("nas_user")
+        nas_ip = self.config.get("nas_ip")
+
+        for attempt in range(retries):
+            try:
+                if attempt > 0:
+                    wait_time = 3 * attempt
+                    self.logger.log_action(
+                        "Volume-Mount Wiederholung",
+                        f"{volume_name} Versuch {attempt+1}/{retries} "
+                        f"nach {wait_time}s",
+                    )
+                    time.sleep(wait_time)
+
+                ping_result = subprocess.run(
+                    ["ping", "-c", "1", "-t", "2", nas_ip],
+                    capture_output=True,
+                    text=True,
+                    timeout=3,
+                )
+                if ping_result.returncode != 0:
+                    self.logger.log_action(
+                        "NAS nicht erreichbar für Mount",
+                        f"{volume_name} – warte auf Server",
+                    )
+                    continue
+
+                if not self._is_smb_port_open(nas_ip, timeout=3):
+                    self.logger.log_action(
+                        "SMB-Port noch nicht offen",
+                        f"{volume_name} – warte auf SMB-Dienst",
+                    )
+                    time.sleep(2)
+                    continue
+
+                smb_url = f"smb://{nas_user}@{nas_ip}/{volume_name}"
+                apple_script = (
+                    f'try\n'
+                    f'  mount volume "{smb_url}"\n'
+                    f'  return "success"\n'
+                    f'on error err\n'
+                    f'  return "error: " & err\n'
+                    f'end try'
+                )
+
+                try:
+                    result = subprocess.run(
+                        ["osascript", "-e", apple_script],
+                        capture_output=True,
+                        text=True,
+                        timeout=45,
+                    )
+                except subprocess.TimeoutExpired:
+                    self.logger.log_action(
+                        "AppleScript Mount Timeout – warte ab",
+                        f"{volume_name} Versuch {attempt+1}",
+                    )
+                    continue
+
+                if "success" in result.stdout:
+                    time.sleep(1)
+                    mount_check = subprocess.run(
+                        ["mount"], capture_output=True, text=True
+                    )
+                    if volume_name in mount_check.stdout:
+                        return True
+
+            except Exception as e:
+                self.logger.log_error(
+                    "Mount Fehler",
+                    f"{volume_name} Versuch {attempt+1}: {e}",
+                    e,
+                )
+
+        return False
+
+    def unmount_single_volume(self, volume_name):
+        """Wirft ein einzelnes Volume aus."""
+        try:
+            mount_check = subprocess.run(
+                ["mount"], capture_output=True, text=True
+            )
+            if volume_name not in mount_check.stdout:
+                return True
+
+            apple_script = f"""
+            try
+                tell application "Finder"
+                    eject disk "{volume_name}"
+                end tell
+                return "success"
+            on error errMsg
+                try
+                    do shell script "diskutil unmount '/Volumes/{volume_name}'"
+                    return "success"
+                on error
+                    return "error"
+                end try
+            end try
+            """
+
+            result = subprocess.run(
+                ["osascript", "-e", apple_script],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+
+            if "success" in result.stdout:
+                time.sleep(1)
+                mount_check = subprocess.run(
+                    ["mount"], capture_output=True, text=True
+                )
+                return volume_name not in mount_check.stdout
+            else:
+                mount_point = f"/Volumes/{volume_name}"
+
+                result = subprocess.run(
+                    ["diskutil", "unmount", "force", mount_point],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
+
+                if result.returncode == 0:
+                    time.sleep(1)
+                    mount_check = subprocess.run(
+                        ["mount"], capture_output=True, text=True
+                    )
+                    return volume_name not in mount_check.stdout
+                else:
+                    subprocess.run(
+                        ["umount", "-f", mount_point],
+                        stderr=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        timeout=5,
+                    )
+                    time.sleep(1)
+                    mount_check = subprocess.run(
+                        ["mount"], capture_output=True, text=True
+                    )
+                    return volume_name not in mount_check.stdout
+
+        except Exception as e:
+            self.logger.log_error(
+                "unmount_single_volume Fehler", f"{volume_name}: {e}", e
+            )
+            return False
+
+    def ejectNetworkDrives(self) -> bool:
+        """Wirft alle Netzwerklaufwerke aus."""
+        self.logger.log_action("=== ejectNetworkDrives START ===")
+
+        SYSTEM_VOLUMES_SOFT = {"home", "homes"}
+
+        try:
+            self.logger.log_action(
+                "Starte Auswerfen aller Netzwerklaufwerke"
+            )
+            all_volumes = list(self.volume_checkboxes.keys())
+
+            mount_check = subprocess.run(
+                ["mount"], capture_output=True, text=True
+            )
+            mounted_volumes = []
+            soft_volumes = []
+            hard_volumes = []
+
+            for volume_name in all_volumes:
+                if volume_name in mount_check.stdout:
+                    mounted_volumes.append(volume_name)
+                    if volume_name in SYSTEM_VOLUMES_SOFT:
+                        soft_volumes.append(volume_name)
+                        self.logger.log_action(
+                            "Volume ist gemountet (System-Volume)",
+                            volume_name,
+                        )
+                    else:
+                        hard_volumes.append(volume_name)
+                        self.logger.log_action(
+                            "Volume ist gemountet", volume_name,
+                        )
+
+            self.logger.log_action(
+                "Mounted-Volumes",
+                f"{len(mounted_volumes)}: "
+                f"{', '.join(mounted_volumes) if mounted_volumes else '(keine)'}",
+            )
+
+            if not mounted_volumes:
+                self.logger.log_action(
+                    "Keine Volumes zum Auswerfen gefunden"
+                )
+                return True
+
+            self.status_label.setText(tr("status_unmount_all"))
+            QApplication.processEvents()
+
+            applescript_cmd = """
+            tell application "Finder"
+                set ejectedVolumes to {}
+                try
+            """
+            for volume_name in mounted_volumes:
+                applescript_cmd += f'\n        eject disk "{volume_name}"'
+            applescript_cmd += """
+                    set ejectedVolumes to "success"
+                on error errMsg
+                    set ejectedVolumes to "error: " & errMsg
+                end try
+                return ejectedVolumes
+            end tell
+            """
+
+            # FIX: TimeoutExpired abfangen
+            try:
+                result = subprocess.run(
+                    ["osascript", "-e", applescript_cmd],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                )
+                self.logger.log_action(
+                    "AppleScript Massenauswurf",
+                    f"rc={result.returncode}, "
+                    f"stdout='{result.stdout.strip()[:80]}'",
+                )
+            except subprocess.TimeoutExpired:
+                self.logger.log_error(
+                    "AppleScript Auswerfen: Timeout", ">15s"
+                )
+            except Exception as e:
+                self.logger.log_error(
+                    "AppleScript Auswerfen fehlgeschlagen", str(e), e
+                )
+
+            QApplication.processEvents()
+            time.sleep(2)
+            QApplication.processEvents()
+
+            mount_check = subprocess.run(
+                ["mount"], capture_output=True, text=True
+            )
+            remaining_volumes = [
+                v for v in mounted_volumes if v in mount_check.stdout
+            ]
+            self.logger.log_action(
+                "Nach AppleScript noch gemountet",
+                f"{len(remaining_volumes)}: "
+                f"{', '.join(remaining_volumes) if remaining_volumes else '(keine)'}",
+            )
+
+            for volume_name in remaining_volumes:
+                try:
+                    mount_point = f"/Volumes/{volume_name}"
+
+                    self.status_label.setText(
+                        tr("status_unmounting").format(volume_name)
+                    )
+                    QApplication.processEvents()
+
+                    self.logger.log_action(
+                        f"Nachbehandlung: {volume_name}",
+                        f"mount_point: {mount_point}",
+                    )
+
+                    result = subprocess.run(
+                        ["diskutil", "unmount", mount_point],
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                    )
+
+                    if result.returncode == 0:
+                        self.logger.log_action(
+                            "Stufe 1 erfolgreich",
+                            f"{volume_name} ausgeworfen (sanft)",
+                        )
+                        continue
+
+                    result = subprocess.run(
+                        ["diskutil", "unmount", "force", mount_point],
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                    )
+
+                    if result.returncode == 0:
+                        self.logger.log_action(
+                            "Stufe 2 erfolgreich",
+                            f"{volume_name} ausgeworfen (force)",
+                        )
+                        continue
+
+                    result = subprocess.run(
+                        ["umount", "-f", mount_point],
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                    )
+
+                    if result.returncode == 0:
+                        self.logger.log_action(
+                            "Stufe 3 erfolgreich",
+                            f"{volume_name} ausgeworfen (umount -f)",
+                        )
+                    else:
+                        self.logger.log_action(
+                            "Alle Stufen fehlgeschlagen",
+                            f"{volume_name} konnte nicht ausgeworfen werden",
+                        )
+
+                except Exception as e:
+                    self.logger.log_error(
+                        "Fehler beim Auswerfen von Volume",
+                        f"{volume_name}: {e}",
+                        e,
+                    )
+
+                QApplication.processEvents()
+                time.sleep(1)
+                QApplication.processEvents()
+
+            QApplication.processEvents()
+            time.sleep(1)
+            QApplication.processEvents()
+
+            mount_check = subprocess.run(
+                ["mount"], capture_output=True, text=True
+            )
+
+            ausgeworfen = []
+            noch_da = []
+            for volume_name in mounted_volumes:
+                if volume_name in mount_check.stdout:
+                    noch_da.append(volume_name)
+                else:
+                    ausgeworfen.append(volume_name)
+
+            self.logger.log_action(
+                "Zwischenstand",
+                f"{len(ausgeworfen)} ausgeworfen, "
+                f"{len(noch_da)} noch gemountet",
+            )
+
+            bereits_quittiert = set(ausgeworfen.copy())
+
+            for volume_name in ausgeworfen:
+                self.status_label.setText(
+                    tr("status_unmounting").format(volume_name)
+                )
+                QApplication.processEvents()
+                self.say_message(
+                    tr("say_unmount_volume").format(volume_name), wait=True
+                )
+                QApplication.processEvents()
+
+            if noch_da:
+                QApplication.processEvents()
+                time.sleep(2)
+                QApplication.processEvents()
+
+                mount_check = subprocess.run(
+                    ["mount"], capture_output=True, text=True
+                )
+                endgueltig_noch_da = []
+                for volume_name in noch_da:
+                    if volume_name in mount_check.stdout:
+                        endgueltig_noch_da.append(volume_name)
+                    else:
+                        if volume_name not in ausgeworfen:
+                            ausgeworfen.append(volume_name)
+                        if volume_name not in bereits_quittiert:
+                            self.status_label.setText(
+                                tr("status_unmounting").format(volume_name)
+                            )
+                            QApplication.processEvents()
+                            self.say_message(
+                                tr("say_unmount_volume").format(volume_name),
+                                wait=True,
+                            )
+                            QApplication.processEvents()
+                            bereits_quittiert.add(volume_name)
+                noch_da = endgueltig_noch_da
+
+            hard_noch_da = [v for v in noch_da if v in hard_volumes]
+            soft_noch_da = [v for v in noch_da if v in soft_volumes]
+
+            auto_remounted = []
+            for v in soft_noch_da.copy():
+                if v == "home":
+                    auto_remounted.append(v)
+                    soft_noch_da.remove(v)
+
+            if auto_remounted:
+                self.logger.log_action(
+                    "home wurde von macOS automatisch neu gemountet",
+                    "Auswurf nicht dauerhaft möglich – wird toleriert",
+                )
+
+            self.logger.log_action(
+                "Auswertung",
+                f"{len(ausgeworfen)} ausgeworfen, "
+                f"{len(hard_noch_da)} normale Volumes hängen, "
+                f"{len(soft_noch_da)} System-Volumes hängen, "
+                f"{len(auto_remounted)} auto-remountet",
+            )
+
+            if hard_noch_da:
+                self.logger.log_error(
+                    "Volumes konnten nicht ausgeworfen werden",
+                    f"{len(hard_noch_da)}: {', '.join(hard_noch_da)}",
+                )
+                self.logger.log_action(
+                    "=== ejectNetworkDrives ENDE (False) ==="
+                )
+                return False
+            else:
+                if auto_remounted:
+                    self.logger.log_action(
+                        "Alle wichtigen Volumes ausgeworfen. "
+                        "home wurde von macOS auto-remountet und toleriert.",
+                    )
+                elif soft_noch_da:
+                    self.logger.log_action(
+                        "Alle wichtigen Volumes ausgeworfen. "
+                        "System-Volumes konnten nicht ausgeworfen werden.",
+                        f"{', '.join(soft_noch_da)}",
+                    )
+                else:
+                    self.logger.log_action(
+                        "Alle Volumes erfolgreich ausgeworfen",
+                        f"{len(ausgeworfen)} Volumes",
+                    )
+
+                self.logger.log_action(
+                    "=== ejectNetworkDrives ENDE (True) ==="
+                )
+                return True
+
+        except Exception as e:
+            self.logger.log_error("ejectNetworkDrives Fehler", str(e), e)
+            self.logger.log_action(
+                "=== ejectNetworkDrives ENDE (Exception) ==="
+            )
+            return False
+
+    def _msgbox_question_with_timeout(self, title: str, text: str,
+                                      timeout_seconds: int = 3,
+                                      default_no: bool = True) -> bool:
+        """Zeigt eine Ja/Nein-MessageBox mit Timeout."""
+        msg = QMessageBox(self)
+        msg.setWindowTitle(title)
+        msg.setIcon(QMessageBox.Icon.Question)
+        msg.setText(text)
+        msg.setStandardButtons(
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        )
+
+        if default_no:
+            msg.setDefaultButton(QMessageBox.StandardButton.No)
+        else:
+            msg.setDefaultButton(QMessageBox.StandardButton.Yes)
+
+        msg.button(QMessageBox.StandardButton.Yes).setText(tr("btn_yes"))
+        msg.button(QMessageBox.StandardButton.No).setText(tr("btn_no"))
+
+        timer = QTimer()
+        timer.setSingleShot(True)
+
+        def _timeout():
+            try:
+                msg.done(
+                    QMessageBox.StandardButton.Yes
+                    if not default_no
+                    else QMessageBox.StandardButton.No
+                )
+            except Exception:
+                pass
+
+        timer.timeout.connect(_timeout)
+        timer.start(timeout_seconds * 1000)
+
+        result = msg.exec()
+        timer.stop()
+
+        return result == QMessageBox.StandardButton.Yes
+
+    def _is_volume_mounted(self, volume_name: str) -> bool:
+        """Prüft, ob ein Volume aktuell gemountet ist."""
+        try:
+            result = subprocess.run(
+                ["mount"], capture_output=True, text=True, timeout=5
+            )
+            return volume_name in result.stdout
+        except Exception:
+            return False
+
+    # =====================================
+    # HERUNTERFAHREN und SYSTEMOPERATIONEN
+    # =====================================
+
+    def detect_nas_vendor(self) -> tuple:
+        """Erkennt den NAS-Hersteller per SSH."""
+        nas_user = self.config.get("nas_user", "")
+        nas_ip = self.config.get("nas_ip", "")
+        ssh_key = self.config.get("ssh_key_path", "")
+
+        if not nas_user or not nas_ip or not ssh_key:
+            self.logger.log_action(
+                "Auto-Erkennung: Unvollständige SSH-Konfiguration"
+            )
+            return (None, "")
+
+        expanded_key = os.path.expanduser(ssh_key)
+
+        if not os.path.exists(expanded_key):
+            self.logger.log_error(
+                "Auto-Erkennung: SSH-Key nicht gefunden",
+                f"Pfad: {expanded_key}",
+            )
+            return (None, f"SSH-Key nicht gefunden: {expanded_key}")
+
+        ssh_commands = (
+            "cat /etc/os-release 2>/dev/null; "
+            "echo '---SYNO---'; "
+            "cat /etc/synoinfo.conf 2>/dev/null | head -20; "
+            "echo '---QNAP---'; "
+            "cat /etc/config/uLinux.conf 2>/dev/null | head -20; "
+            "echo '---UNAME---'; "
+            "uname -a 2>/dev/null"
+        )
+
+        cmd = [
+            "ssh",
+            "-i", expanded_key,
+            "-o", "ConnectTimeout=5",
+            "-o", "BatchMode=yes",
+            "-o", "StrictHostKeyChecking=no",
+            f"{nas_user}@{nas_ip}",
+            ssh_commands,
+        ]
+
+        self.logger.log_action(
+            "Auto-Erkennung gestartet",
+            f"SSH zu {nas_user}@{nas_ip}",
+        )
+
+        try:
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=8,
+            )
+
+            if result.returncode != 0:
+                error_text = result.stderr.strip()[:200]
+                self.logger.log_error(
+                    "SSH-Verbindung bei Auto-Erkennung fehlgeschlagen",
+                    f"rc={result.returncode}, err={error_text}",
+                )
+                return (None, error_text)
+
+            output = result.stdout
+            self.logger.log_action(
+                "SSH-Abfrage erfolgreich",
+                f"Ausgabe-Länge: {len(output)} Zeichen",
+            )
+
+            vendor_key = NasVendor.detect_vendor_from_os_info(output)
+
+            if vendor_key:
+                self.logger.log_action(
+                    "Hersteller erkannt",
+                    f"{vendor_key}",
+                )
+                return (vendor_key, output)
+            else:
+                self.logger.log_action(
+                    "Hersteller konnte nicht erkannt werden",
+                    f"Ausgabe: {output[:200]}",
+                )
+                return (None, output)
+
+        except subprocess.TimeoutExpired:
+            self.logger.log_error(
+                "Auto-Erkennung Timeout",
+                "SSH-Verbindung hat nicht innerhalb von 8 s geantwortet",
+            )
+            return (None, "Timeout")
+        except Exception as e:
+            self.logger.log_error(
+                "Auto-Erkennung Fehler", str(e), e
+            )
+            return (None, str(e))
+
+    def detect_nas_volumes(self) -> list:
+        """Erkennt die verfügbaren Volume-Namen auf dem NAS."""
+        nas_user = self.config.get("nas_user", "")
+        nas_ip = self.config.get("nas_ip", "")
+        ssh_key = self.config.get("ssh_key_path", "")
+        vendor_key = self.config.get("nas_vendor", "linux_generic")
+
+        if not nas_user or not nas_ip or not ssh_key:
+            self.logger.log_action(
+                "Volume-Erkennung: Unvollständige SSH-Konfiguration"
+            )
+            return []
+
+        expanded_key = os.path.expanduser(ssh_key)
+
+        if not os.path.exists(expanded_key):
+            self.logger.log_error(
+                "Volume-Erkennung: SSH-Key nicht gefunden",
+                f"Pfad: {expanded_key}",
+            )
+            return []
+
+        try:
+            subprocess.run(
+                ["ssh-add", expanded_key],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+        except Exception:
+            pass
+
+        vendor = NasVendor.get_vendor(vendor_key)
+        if vendor and vendor.get("volume_paths"):
+            paths = vendor["volume_paths"]
+            self.logger.log_action(
+                "Volume-Erkennung: Hersteller-spezifische Pfade",
+                f"Hersteller: {vendor_key}, Pfade: {paths}",
+            )
+
+            MAX_CMD_LENGTH = 4000
+            chunks = []
+            current_chunk = []
+            current_length = 0
+
+            for p in paths:
+                cmd_part = (
+                    f"printf '@@@PATH:{p}@@@\\n'; ls -1 {p} 2>/dev/null"
+                )
+                part_length = len(cmd_part) + 2
+                if current_length + part_length > MAX_CMD_LENGTH and current_chunk:
+                    chunks.append(current_chunk)
+                    current_chunk = [p]
+                    current_length = part_length
+                else:
+                    current_chunk.append(p)
+                    current_length += part_length
+
+            if current_chunk:
+                chunks.append(current_chunk)
+
+            self.logger.log_action(
+                "Volume-Erkennung: Pfad-Häppchen gebildet",
+                f"{len(chunks)} Häppchen für {len(paths)} Pfade",
+            )
+
+            all_output = []
+
+            for chunk_idx, chunk_paths in enumerate(chunks, start=1):
+                ls_commands = "; ".join(
+                    f"printf '@@@PATH:{p}@@@\\n'; ls -1 {p} 2>/dev/null"
+                    for p in chunk_paths
+                ) + "; true"
+
+                self.logger.log_action(
+                    f"Volume-Erkennung: Häppchen {chunk_idx}/{len(chunks)}",
+                    f"Pfade: {chunk_paths}, Befehl-Länge: {len(ls_commands)}",
+                )
+
+                cmd = [
+                    "ssh",
+                    "-i", expanded_key,
+                    "-o", "ConnectTimeout=5",
+                    "-o", "BatchMode=yes",
+                    "-o", "StrictHostKeyChecking=no",
+                    f"{nas_user}@{nas_ip}",
+                    ls_commands,
+                ]
+
+                try:
+                    result = subprocess.run(
+                        cmd,
+                        capture_output=True,
+                        text=True,
+                        timeout=15,
+                    )
+
+                    if result.stdout and result.stdout.strip():
+                        all_output.append(result.stdout)
+                        self.logger.log_action(
+                            f"Häppchen {chunk_idx}/{len(chunks)} OK",
+                            f"rc={result.returncode}, "
+                            f"stdout-Länge: {len(result.stdout)}",
+                        )
+                    else:
+                        self.logger.log_action(
+                            f"Häppchen {chunk_idx}/{len(chunks)}: "
+                            f"keine Ausgabe",
+                            f"rc={result.returncode}, "
+                            f"stderr='{result.stderr.strip()[:150]}'",
+                        )
+                except subprocess.TimeoutExpired:
+                    self.logger.log_error(
+                        f"Häppchen {chunk_idx} Timeout", "SSH >15s"
+                    )
+                except Exception as e:
+                    self.logger.log_error(
+                        f"Häppchen {chunk_idx} Fehler", str(e), e
+                    )
+
+            if all_output:
+                output = "\n".join(all_output)
+                volumes = self._parse_volume_ls_output(output)
+
+                if volumes:
+                    self.logger.log_action(
+                        "Volume-Erkennung erfolgreich (Hersteller-Pfade)",
+                        f"{len(volumes)} Volumes: "
+                        f"{', '.join(volumes[:5])}"
+                        + (
+                            f" ... (+{len(volumes)-5})"
+                            if len(volumes) > 5
+                            else ""
+                        ),
+                    )
+                    return volumes
+                else:
+                    self.logger.log_action(
+                        "Volume-Erkennung: Keine Volumes in Hersteller-Pfaden",
+                    )
+            else:
+                self.logger.log_action(
+                    "Volume-Erkennung: Kein Häppchen lieferte Ausgabe",
+                )
+
+        self.logger.log_action("Volume-Erkennung: Fallback smbclient")
+
+        cmd = [
+            "ssh",
+            "-i", expanded_key,
+            "-o", "ConnectTimeout=5",
+            "-o", "BatchMode=yes",
+            "-o", "StrictHostKeyChecking=no",
+            f"{nas_user}@{nas_ip}",
+            "smbclient -L localhost -N 2>/dev/null | "
+            "grep -E '^[A-Za-z0-9_]+[[:space:]]+Disk' | awk '{print $1}'",
+        ]
+
+        try:
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+
+            if result.returncode == 0 and result.stdout.strip():
+                volumes = [
+                    line.strip()
+                    for line in result.stdout.splitlines()
+                    if line.strip()
+                ]
+                if volumes:
+                    self.logger.log_action(
+                        "Volume-Erkennung erfolgreich (smbclient)",
+                        f"{len(volumes)} Volumes",
+                    )
+                    return volumes
+        except Exception as e:
+            self.logger.log_error(
+                "Volume-Erkennung smbclient Fehler", str(e), e
+            )
+
+        self.logger.log_action("Volume-Erkennung: Keine Volumes gefunden")
+        return []
+
+    def _parse_volume_ls_output(self, output: str) -> list:
+        """Parst die Ausgabe von `ls -1 <path>` für mehrere Pfade."""
+        volumes = []
+        current_path = None
+
+        skip_prefixes = ("@", ".")
+        skip_exact = {
+            "aquota.group",
+            "aquota.user",
+            "synoquota.db",
+            "lost+found",
+            "#recycle",
+        }
+        skip_contains = ("quota",)
+
+        for line in output.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+
+            if line.startswith("@@@PATH:") and line.endswith("@@@"):
+                current_path = line[8:-3]
+                continue
+
+            if not current_path:
+                continue
+
+            if line.startswith(skip_prefixes):
+                continue
+
+            if line in skip_exact:
+                continue
+
+            line_lower = line.lower()
+            if any(pat in line_lower for pat in skip_contains):
+                continue
+
+            if line not in volumes:
+                volumes.append(line)
+
+        return volumes
+
+    def _get_vendor_shutdown_commands(self) -> list:
+        """Gibt die Shutdown-Befehle für den aktuellen Hersteller zurück."""
+        try:
+            vendor_key = self.config.get("nas_vendor", "linux_generic")
+
+            if vendor_key == "custom":
+                custom_cmd = self.config.get(
+                    "custom_shutdown_command", "sudo shutdown -h now"
+                )
+                commands = [
+                    c.strip() for c in custom_cmd.split(";") if c.strip()
+                ]
+                if commands:
+                    self.logger.log_action(
+                        "Benutzerdefinierter Shutdown-Befehl",
+                        f"{len(commands)} Befehl(e): {commands}",
+                    )
+                    return commands
+                else:
+                    self.logger.log_action(
+                        "Benutzerdefinierter Befehl leer, "
+                        "verwende Standard",
+                    )
+                    return ["sudo shutdown -h now"]
+
+            vendor = NasVendor.get_vendor(vendor_key)
+
+            if vendor and vendor.get("shutdown_commands"):
+                return vendor["shutdown_commands"]
+
+            self.logger.log_action(
+                "Kein Hersteller-Shutdown gefunden, "
+                "verwende generische Linux-Befehle",
+                f"Hersteller: {vendor_key}",
+            )
+            generic = NasVendor.get_vendor("linux_generic")
+            return generic["shutdown_commands"]
+        except Exception as e:
+            self.logger.log_error(
+                "Fehler beim Laden der Shutdown-Befehle", str(e), e
+            )
+            return [
+                "sudo shutdown -h now",
+                "sudo poweroff",
+            ]
+
+    def _try_shutdown_commands(self) -> tuple:
+        """Versucht die Shutdown-Befehle des gewählten Herstellers nacheinander."""
+        nas_user = self.config.get("nas_user")
+        nas_ip = self.config.get("nas_ip")
+        ssh_key = self.config.get("ssh_key_path")
+
+        commands = self._get_vendor_shutdown_commands()
+
+        self.logger.log_action(
+            "Shutdown-Befehlskette gestartet",
+            f"Anzahl: {len(commands)}",
+        )
+
+        for idx, cmd_str in enumerate(commands, start=1):
+            self.logger.log_action(
+                f"Shutdown-Versuch {idx}/{len(commands)}",
+                cmd_str,
+            )
+
+            cmd = [
+                "ssh",
+                "-i", ssh_key,
+                "-o", "ConnectTimeout=5",
+                "-o", "BatchMode=yes",
+                "-o", "StrictHostKeyChecking=no",
+                f"{nas_user}@{nas_ip}",
+                cmd_str,
+            ]
+
+            try:
+                process = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                )
+
+                try:
+                    _, stderr_output = process.communicate(timeout=3)
+                    returncode = process.returncode
+                except subprocess.TimeoutExpired:
+                    self.logger.log_action(
+                        f"Shutdown-Versuch {idx} läuft noch – "
+                        "interpretiere als Erfolg",
+                        cmd_str,
+                    )
+                    return (True, cmd_str)
+
+                if returncode == 0:
+                    self.logger.log_action(
+                        f"Shutdown-Versuch {idx} erfolgreich",
+                        cmd_str,
+                    )
+                    return (True, cmd_str)
+                else:
+                    error_text = (
+                        stderr_output.decode("utf-8", errors="replace")[:200]
+                        if stderr_output
+                        else ""
+                    )
+                    self.logger.log_action(
+                        f"Shutdown-Versuch {idx} fehlgeschlagen",
+                        f"rc={returncode}, err={error_text}",
+                    )
+                    continue
+
+            except Exception as e:
+                self.logger.log_error(
+                    f"Shutdown-Versuch {idx} Ausnahme",
+                    f"{cmd_str}: {e}",
+                    e,
+                )
+                continue
+
+        self.logger.log_error(
+            "Alle Shutdown-Befehle fehlgeschlagen",
+            f"Hersteller: {self.config.get('nas_vendor')}, "
+            f"Versuche: {len(commands)}",
+        )
+        return (False, "")
+
+    def shutdownNAS(self):
+        """Fährt den NAS-Server herunter."""
+        try:
+            nas_ip = self.config.get("nas_ip")
+            ssh_key = self.config.get("ssh_key_path")
+
+            self.logger.log_action(
+                "Starte NAS-Shutdown",
+                f"IP: {nas_ip}, Hersteller: "
+                f"{self.config.get('nas_vendor')}",
+            )
+            self.status_label.setText("Sende Shutdown-Befehl an NAS...")
+            QApplication.processEvents()
+
+            try:
+                expanded_key = os.path.expanduser(ssh_key)
+                self.logger.log_action("Lade SSH-Key in den Agent...")
+                subprocess.run(
+                    ["ssh-add", expanded_key],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+            except Exception as e:
+                self.logger.log_error(
+                    "Fehler beim Laden des SSH-Keys", str(e), e
+                )
+
+            success, used_command = self._try_shutdown_commands()
+
+            if success:
+                self.logger.log_action(
+                    "NAS-Shutdown erfolgreich",
+                    f"Verwendeter Befehl: {used_command}",
+                )
+                self.status_label.setText(tr("status_shutdown_cmd"))
+                return True
+            else:
+                self.logger.log_error(
+                    "NAS-Shutdown komplett fehlgeschlagen",
+                    "Kein Befehl hat funktioniert",
+                )
+                self.status_label.setText(
+                    "❌ NAS-Shutdown fehlgeschlagen – siehe Log"
+                )
+                return False
+
+        except Exception as e:
+            self.logger.log_error("shutdownNAS Fehler", str(e), e)
+            self.status_label.setText(
+                "❌ Fehler beim Senden des Shutdown-Befehls"
+            )
+            return False
+
+    def shutdownMac(self):
+        """Fährt den lokalen Mac herunter."""
+        try:
+            self.logger.log_action("Starte Mac-Shutdown")
+            self.status_label.setText("Fahre Mac herunter...")
+            QApplication.processEvents()
+            QTimer.singleShot(2000, self._execute_mac_shutdown)
+        except Exception as e:
+            self.logger.log_error("shutdownMac Fehler", str(e), e)
+
+    def _execute_mac_shutdown(self):
+        """Führt den tatsächlichen Mac-Shutdown aus – mehrstufiger Ansatz."""
+        # Versuch 1: sudo -n (NOPASSWD)
+        try:
+            result = subprocess.run(
+                ["sudo", "-n", "shutdown", "-h", "now"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            if result.returncode == 0:
+                self.logger.log_action(
+                    "Mac-Shutdown via sudo -n erfolgreich"
+                )
+                return
+            else:
+                self.logger.log_action(
+                    "sudo -n fehlgeschlagen – versuche Keychain-Passwort",
+                    f"stderr: {result.stderr.strip()[:200]}",
+                )
+        except Exception as e:
+            self.logger.log_error(
+                "sudo -n Aufruf fehlgeschlagen", str(e), e
+            )
+
+        # Versuch 2: Keychain-Passwort
+        keychain_pw = MacKeychainHelper.get_password()
+        if keychain_pw:
+            try:
+                result = subprocess.run(
+                    ["sudo", "-S", "-k", "shutdown", "-h", "now"],
+                    input=f"{keychain_pw}\n",
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
+                if result.returncode == 0:
+                    self.logger.log_action(
+                        "Mac-Shutdown via Keychain-Passwort erfolgreich"
+                    )
+                    return
+                else:
+                    self.logger.log_error(
+                        "Keychain-Passwort abgelehnt",
+                        f"stderr: {result.stderr.strip()[:200]}",
+                    )
+                    MacKeychainHelper.delete_password()
+                    self.logger.log_action(
+                        "Ungültiges Keychain-Passwort gelöscht – "
+                        "wird beim nächsten Timer neu abgefragt"
+                    )
+            except Exception as e:
+                self.logger.log_error(
+                    "Keychain-Shutdown fehlgeschlagen", str(e), e
+                )
+
+        # Versuch 3: Fallback
+        try:
+            self.logger.log_action(
+                "Mac-Shutdown: Fallback (sudo ohne Passwort)"
+            )
+            subprocess.run(
+                ["sudo", "shutdown", "-h", "now"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        except Exception as e:
+            self.logger.log_error(
+                "Mac-Shutdown Fallback fehlgeschlagen", str(e), e
+            )
+
+    # =====================
+    # HAUPTHANDLUNG: handleChoice
+    # =====================
 
     def handleChoice(self, choice, auto_triggered=False):
         """Verarbeitet Benutzeraktionen oder Auto-Aktionen."""
@@ -20155,20 +20767,18 @@ class AnyNasPy(QMainWindow):
             self.progress_bar.setVisible(True)
             self.progress_bar.setValue(10)
 
-            # ═══════════════════════════════════════════════════════════
-            # ZEITGEBER-KONFLIKT prüfen (für alle Shutdown-Ziele)
-            # ═══════════════════════════════════════════════════════════
-            # Wenn ein Zeitgeber läuft UND ein manueller Shutdown
-            # ausgelöst wird (both / mac_only), muss der User warnen.
+            # Zeitgeber-Konflikt prüfen
             if choice in ("both", "mac_only"):
                 if getattr(self, "scheduled_active", False) and self.scheduled_target_time:
                     from datetime import datetime
+
                     remaining_seconds = int(
-                        (self.scheduled_target_time - datetime.now()).total_seconds()
+                        (
+                            self.scheduled_target_time - datetime.now()
+                        ).total_seconds()
                     )
                     duration_str = self._format_duration(remaining_seconds)
 
-                    # Ziel-Name des laufenden Timers (für die Meldung)
                     target_names = {
                         "both": tr("sched_target_both"),
                         "nas_only": tr("sched_target_nas"),
@@ -20179,9 +20789,7 @@ class AnyNasPy(QMainWindow):
                         self.scheduled_target_action, "?"
                     )
 
-                    # ─── Ziel-spezifische Konfliktbehandlung ───
                     if self.scheduled_target_action == "coffee":
-                        # Coffee-Timer → eigener Warntext
                         if not self._msgbox_question(
                             tr("coffee_conflict_title"),
                             tr("coffee_conflict_message").format(duration_str),
@@ -20198,7 +20806,6 @@ class AnyNasPy(QMainWindow):
                             "breche Coffee-Timer ab"
                         )
                     else:
-                        # Shutdown-Timer (both / nas_only / mac_only)
                         if not self._msgbox_question(
                             tr("shutdown_timer_conflict_title"),
                             tr("shutdown_timer_conflict_message").format(
@@ -20217,19 +20824,16 @@ class AnyNasPy(QMainWindow):
                             "breche Timer ab"
                         )
 
-                    # User hat bestätigt → laufenden Timer beenden
                     self._cancel_scheduled_shutdown()
 
-            # ═══════════════════════════════════════════════════════════
-            # ZIEL: "both" (Mac + NAS)
-            # ═══════════════════════════════════════════════════════════
+            # ZIEL: both (Mac + NAS)
             if choice == "both":
                 self.logger.log_action("Starte Shutdown (Mac + NAS)")
 
-                # Passwort-Voraussetzungen prüfen
                 if not self._ensure_mac_shutdown_prerequisites():
                     self.logger.log_action(
-                        "Shutdown abgebrochen: Passwort-Voraussetzung nicht erfüllt"
+                        "Shutdown abgebrochen: Passwort-Voraussetzung "
+                        "nicht erfüllt"
                     )
                     QMessageBox.information(
                         self,
@@ -20244,87 +20848,87 @@ class AnyNasPy(QMainWindow):
                 self.status_label.setText(tr("status_shutdown"))
                 self.pause_btn.setVisible(False)
 
-                # Volumes auswerfen und Erfolg prüfen
                 self.progress_bar.setValue(25)
                 eject_success = self.ejectNetworkDrives()
 
                 if not eject_success:
-                    # ⭐ Kein Dialog mehr – nur Log, weiterfahren
                     self.logger.log_action(
                         "Einige Volumes konnten nicht ausgeworfen werden – "
                         "fahre trotzdem mit Shutdown fort"
                     )
                 else:
-                    self.logger.log_action("Volumes erfolgreich ausgeworfen")
+                    self.logger.log_action(
+                        "Volumes erfolgreich ausgeworfen"
+                    )
 
                 self.progress_bar.setValue(50)
 
-                # NAS-Shutdown senden
                 self.logger.log_action("Sende NAS-Shutdown...")
                 nas_success = self.shutdownNAS()
                 self.progress_bar.setValue(70)
 
                 if nas_success:
-                    self.logger.log_action("NAS-Shutdown-Befehl gesendet")
+                    self.logger.log_action(
+                        "NAS-Shutdown-Befehl gesendet"
+                    )
                     self.status_label.setText(
                         tr("status_shutdown_nas_sent_mac_follows")
                     )
                 else:
                     self.logger.log_action(
-                        "NAS-Shutdown fehlgeschlagen, fahre trotzdem Mac herunter..."
+                        "NAS-Shutdown fehlgeschlagen, "
+                        "fahre trotzdem Mac herunter..."
                     )
                     self.status_label.setText(
                         tr("status_shutdown_nas_failed_mac_still")
                     )
 
-                # Wartezeit aus Konfiguration
                 delay = self.config.get("shutdown_mac_delay", 5)
                 QTimer.singleShot(
                     delay * 1000,
-                    lambda: [self.shutdownMac(), self.progress_bar.setValue(100)],
+                    lambda: [
+                        self.shutdownMac(),
+                        self.progress_bar.setValue(100),
+                    ],
                 )
                 QTimer.singleShot((delay + 3) * 1000, self.close)
 
-            # ═══════════════════════════════════════════════════════════
-            # ZIEL: "nas_only" (Nur NAS)
-            # ═══════════════════════════════════════════════════════════
+            # ZIEL: nas_only
             elif choice == "nas_only":
                 self.logger.log_action("Starte Shutdown (nur NAS)")
                 self.say_message(tr("say_nas_shutdown"))
                 self.status_label.setText(tr("status_shutdown_nas"))
                 self.pause_btn.setVisible(False)
 
-                # Volumes auswerfen und Erfolg prüfen
                 self.progress_bar.setValue(25)
                 eject_success = self.ejectNetworkDrives()
 
                 if not eject_success:
-                    # ⭐ Kein Dialog mehr – nur Log, weiterfahren
                     self.logger.log_action(
                         "Einige Volumes konnten nicht ausgeworfen werden – "
                         "fahre trotzdem mit NAS-Shutdown fort"
                     )
                 self.progress_bar.setValue(50)
 
-                # NAS herunterfahren
                 self.shutdownNAS()
                 self.progress_bar.setValue(66)
 
-                # Warten und schließen
                 QTimer.singleShot(
-                    5000, lambda: [self.progress_bar.setValue(100), self.close()]
+                    5000,
+                    lambda: [
+                        self.progress_bar.setValue(100),
+                        self.close(),
+                    ],
                 )
 
-            # ═══════════════════════════════════════════════════════════
-            # ZIEL: "mac_only" (Nur Mac)
-            # ═══════════════════════════════════════════════════════════
+            # ZIEL: mac_only
             elif choice == "mac_only":
                 self.logger.log_action("Starte Shutdown (nur Mac)")
 
-                # Passwort-Voraussetzungen prüfen
                 if not self._ensure_mac_shutdown_prerequisites():
                     self.logger.log_action(
-                        "Mac-Shutdown abgebrochen: Passwort-Voraussetzung nicht erfüllt"
+                        "Mac-Shutdown abgebrochen: Passwort-Voraussetzung "
+                        "nicht erfüllt"
                     )
                     QMessageBox.information(
                         self,
@@ -20339,21 +20943,19 @@ class AnyNasPy(QMainWindow):
                 self.status_label.setText(tr("status_shutdown_mac_only"))
                 self.pause_btn.setVisible(False)
 
-                # WICHTIG: KEIN ejectNetworkDrives() - NAS bleibt an!
-                # Netzwerk-Mounts bleiben bestehen.
-
                 self.progress_bar.setValue(50)
 
                 delay = self.config.get("shutdown_mac_delay", 5)
                 QTimer.singleShot(
                     delay * 1000,
-                    lambda: [self.shutdownMac(), self.progress_bar.setValue(100)],
+                    lambda: [
+                        self.shutdownMac(),
+                        self.progress_bar.setValue(100),
+                    ],
                 )
                 QTimer.singleShot((delay + 3) * 1000, self.close)
 
-            # ═══════════════════════════════════════════════════════════
-            # ZIEL: "start_nas" (NAS hochfahren via WOL)
-            # ═══════════════════════════════════════════════════════════
+            # ZIEL: start_nas (WOL)
             elif choice == "start_nas":
                 self.logger.log_action("Starte NAS via WOL")
                 self.say_message(tr("say_starting_nas"))
@@ -20366,11 +20968,8 @@ class AnyNasPy(QMainWindow):
                         self.startup_volumes.append(volume_name)
                 self.startNAS()
 
-            # ═══════════════════════════════════════════════════════════
-            # ZIEL: "cancel" (App schließen)
-            # ═══════════════════════════════════════════════════════════
+            # ZIEL: cancel
             elif choice == "cancel":
-                # Zeitgeber läuft → warnen
                 if getattr(self, "scheduled_active", False):
                     if not self._msgbox_question(
                         tr("close_blocked_title"),
@@ -20394,10 +20993,9 @@ class AnyNasPy(QMainWindow):
             self.logger.log_error("Fehler bei handleChoice", str(e), e)
             self.is_operation_running = False
 
-
     # ==============================
     # WAKE-ON-LAN FUNKTIONALITÄT
-    # =============================
+    # ==============================
 
     def startNAS(self):
         """Startet den NAS-Server über Wake-on-LAN."""
@@ -20405,7 +21003,8 @@ class AnyNasPy(QMainWindow):
             self.config.load_config()
             self.logger.log_action(
                 "Starte NAS via WOL",
-                f"MAC: {self.config.get('nas_mac')}, IP: {self.config.get('nas_ip')}",
+                f"MAC: {self.config.get('nas_mac')}, "
+                f"IP: {self.config.get('nas_ip')}",
             )
             self.status_label.setText(tr("status_wol_sending"))
             self.progress_bar.setVisible(True)
@@ -20425,18 +21024,28 @@ class AnyNasPy(QMainWindow):
                 self.send_wol_python(nas_mac, nas_ip)
                 methods_tried.append("Python")
                 success = True
-                self.logger.log_action("WOL erfolgreich", "Python-Methode")
+                self.logger.log_action(
+                    "WOL erfolgreich", "Python-Methode"
+                )
                 self.status_label.setText(tr("status_wol_sent"))
             except Exception as e:
-                methods_tried.append(f"Python fehlgeschlagen: {str(e)[:50]}...")
-                self.logger.log_error("WOL Python-Methode fehlgeschlagen", str(e), e)
-                self.status_label.setText(tr("status_wol_method_failed"))
+                methods_tried.append(
+                    f"Python fehlgeschlagen: {str(e)[:50]}..."
+                )
+                self.logger.log_error(
+                    "WOL Python-Methode fehlgeschlagen", str(e), e
+                )
+                self.status_label.setText(
+                    tr("status_wol_method_failed")
+                )
                 QApplication.processEvents()
 
             # Methode 2: wakeonlan
             if not success:
                 try:
-                    self.status_label.setText(tr("status_trying_wakeonlan"))
+                    self.status_label.setText(
+                        tr("status_trying_wakeonlan")
+                    )
                     QApplication.processEvents()
                     result = subprocess.run(
                         ["which", "wakeonlan"],
@@ -20457,27 +21066,43 @@ class AnyNasPy(QMainWindow):
                             self.logger.log_action(
                                 "WOL erfolgreich", "wakeonlan-Befehl"
                             )
-                            self.status_label.setText(tr("status_wol_sent"))
+                            self.status_label.setText(
+                                tr("status_wol_sent")
+                            )
                         else:
-                            methods_tried.append("wakeonlan Befehl fehlgeschlagen")
+                            methods_tried.append(
+                                "wakeonlan Befehl fehlgeschlagen"
+                            )
                             self.logger.log_error(
-                                "WOL wakeonlan fehlgeschlagen", wol_result.stderr
+                                "WOL wakeonlan fehlgeschlagen",
+                                wol_result.stderr,
                             )
                     else:
-                        methods_tried.append("wakeonlan nicht installiert")
-                        self.logger.log_action("wakeonlan nicht installiert")
+                        methods_tried.append(
+                            "wakeonlan nicht installiert"
+                        )
+                        self.logger.log_action(
+                            "wakeonlan nicht installiert"
+                        )
                 except Exception as e:
                     methods_tried.append(
-                        f"wakeonlan Ausführung fehlgeschlagen: {str(e)[:50]}..."
+                        f"wakeonlan Ausführung fehlgeschlagen: "
+                        f"{str(e)[:50]}..."
                     )
-                    self.logger.log_error("WOL wakeonlan Exception", str(e), e)
-                    self.status_label.setText(tr("status_wol_method_failed"))
+                    self.logger.log_error(
+                        "WOL wakeonlan Exception", str(e), e
+                    )
+                    self.status_label.setText(
+                        tr("status_wol_method_failed")
+                    )
                     QApplication.processEvents()
 
             # Methode 3: etherwake
             if not success:
                 try:
-                    self.status_label.setText(tr("status_trying_etherwake"))
+                    self.status_label.setText(
+                        tr("status_trying_etherwake")
+                    )
                     QApplication.processEvents()
                     interface = self.get_active_interface()
                     try:
@@ -20493,42 +21118,64 @@ class AnyNasPy(QMainWindow):
                             self.logger.log_action(
                                 "WOL erfolgreich", "etherwake ohne sudo"
                             )
-                            self.status_label.setText(tr("status_wol_sent"))
+                            self.status_label.setText(
+                                tr("status_wol_sent")
+                            )
                         else:
                             ether_result = subprocess.run(
-                                ["sudo", "etherwake", "-i", interface, nas_mac],
+                                [
+                                    "sudo",
+                                    "etherwake",
+                                    "-i",
+                                    interface,
+                                    nas_mac,
+                                ],
                                 capture_output=True,
                                 text=True,
                                 timeout=10,
                                 input=f"{getpass.getuser()}\n",
                             )
                             if ether_result.returncode == 0:
-                                methods_tried.append("etherwake mit sudo")
+                                methods_tried.append(
+                                    "etherwake mit sudo"
+                                )
                                 success = True
                                 self.logger.log_action(
-                                    "WOL erfolgreich", "etherwake mit sudo"
+                                    "WOL erfolgreich",
+                                    "etherwake mit sudo",
                                 )
-                                self.status_label.setText(tr("status_wol_sent"))
+                                self.status_label.setText(
+                                    tr("status_wol_sent")
+                                )
                             else:
                                 methods_tried.append(
                                     "etherwake mit sudo fehlgeschlagen"
                                 )
                                 self.logger.log_error(
-                                    "WOL etherwake mit sudo fehlgeschlagen",
+                                    "WOL etherwake mit sudo "
+                                    "fehlgeschlagen",
                                     ether_result.stderr,
                                 )
                     except Exception as e:
                         methods_tried.append(
-                            f"etherwake Ausführung fehlgeschlagen: {str(e)[:50]}..."
+                            f"etherwake Ausführung fehlgeschlagen: "
+                            f"{str(e)[:50]}..."
                         )
-                        self.logger.log_error("WOL etherwake Exception", str(e), e)
+                        self.logger.log_error(
+                            "WOL etherwake Exception", str(e), e
+                        )
                 except Exception as e:
-                    methods_tried.append(f"etherwake Gesamtfehler: {str(e)[:50]}...")
-                    self.logger.log_error("WOL etherwake Gesamtfehler", str(e), e)
+                    methods_tried.append(
+                        f"etherwake Gesamtfehler: {str(e)[:50]}..."
+                    )
+                    self.logger.log_error(
+                        "WOL etherwake Gesamtfehler", str(e), e
+                    )
 
             if success:
                 self.logger.log_action(
-                    "WOL erfolgreich", f"Methoden: {', '.join(methods_tried)}"
+                    "WOL erfolgreich",
+                    f"Methoden: {', '.join(methods_tried)}",
                 )
                 self.say_message(tr("say_waiting_server"))
                 self.status_label.setText(tr("status_waiting"))
@@ -20570,7 +21217,9 @@ class AnyNasPy(QMainWindow):
             for broadcast_addr in broadcast_addresses:
                 try:
                     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+                    sock.setsockopt(
+                        socket.SOL_SOCKET, socket.SO_BROADCAST, 1
+                    )
                     sock.settimeout(2)
                     sock.sendto(magic_packet, (broadcast_addr, wol_port))
                     sock.close()
@@ -20582,14 +21231,18 @@ class AnyNasPy(QMainWindow):
                     break
                 except socket.error as e:
                     self.logger.log_error(
-                        "WOL Python Socket-Fehler", f"{broadcast_addr}: {e}", e
+                        "WOL Python Socket-Fehler",
+                        f"{broadcast_addr}: {e}",
+                        e,
                     )
                     continue
 
             if not success:
                 try:
                     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+                    sock.setsockopt(
+                        socket.SOL_SOCKET, socket.SO_BROADCAST, 1
+                    )
                     sock.settimeout(2)
                     sock.sendto(magic_packet, (nas_ip, wol_port))
                     sock.close()
@@ -20602,7 +21255,9 @@ class AnyNasPy(QMainWindow):
                     self.logger.log_error(
                         "WOL Python direkter Socket-Fehler", str(e), e
                     )
-                    raise Exception(f"WOL über Python-Sockets fehlgeschlagen: {e}")
+                    raise Exception(
+                        f"WOL über Python-Sockets fehlgeschlagen: {e}"
+                    )
 
             return success
         except Exception as e:
@@ -20613,20 +21268,25 @@ class AnyNasPy(QMainWindow):
         """Ermittelt das aktive Netzwerkinterface für WOL."""
         try:
             result = subprocess.run(
-                ["route", "get", "default"], capture_output=True, text=True
+                ["route", "get", "default"],
+                capture_output=True,
+                text=True,
             )
 
             for line in result.stdout.splitlines():
                 if "interface:" in line:
                     interface = line.split(":")[1].strip()
                     self.logger.log_action(
-                        "Interface ermittelt", f"route get: {interface}"
+                        "Interface ermittelt",
+                        f"route get: {interface}",
                     )
                     return interface
 
         except Exception as e:
             self.logger.log_error(
-                "Interface-Ermittlung route get fehlgeschlagen", str(e), e
+                "Interface-Ermittlung route get fehlgeschlagen",
+                str(e),
+                e,
             )
 
         try:
@@ -20638,1716 +21298,27 @@ class AnyNasPy(QMainWindow):
 
             lines = result.stdout.splitlines()
             for i, line in enumerate(lines):
-                if "Device:" in line and i + 1 < len(lines) and "en" in lines[i + 1]:
+                if (
+                    "Device:" in line
+                    and i + 1 < len(lines)
+                    and "en" in lines[i + 1]
+                ):
                     interface = lines[i + 1].split(":")[1].strip()
                     self.logger.log_action(
-                        "Interface ermittelt", f"networksetup: {interface}"
+                        "Interface ermittelt",
+                        f"networksetup: {interface}",
                     )
                     return interface
 
         except Exception as e:
             self.logger.log_error(
-                "Interface-Ermittlung networksetup fehlgeschlagen", str(e), e
+                "Interface-Ermittlung networksetup fehlgeschlagen",
+                str(e),
+                e,
             )
 
         self.logger.log_action("Interface default", "en0")
         return "en0"
-
-    # ==============================
-    # SERVERBEREITSCHAFT
-    # ==============================
-
-    def waitForServerStart(self):
-        """Startet einen Thread, der auf Server-Start wartet."""
-        # ⭐ Guard: Wenn schon ein Warte-Thread läuft, keinen zweiten starten
-        if hasattr(self, "wait_thread") and self.wait_thread.is_alive():
-            self.logger.log_action(
-                "Warte-Thread läuft bereits – kein zweiter Start"
-            )
-            return
-
-        # ⭐ Flag zurücksetzen — neue Session
-        self._server_up_processed = False
-
-        self.wait_thread = threading.Thread(target=self._waitForServer)
-        self.wait_thread.daemon = True
-        self.wait_thread.start()
-        self.logger.log_action("Warte-Thread gestartet")
-
-    def _waitForServer(self):
-        """Thread-Funktion: Prüft regelmäßig, ob Server online ist."""
-        try:
-            nas_ip = self.config.get("nas_ip")
-            total_wait = self.config.get("wol_wait_time", 180)
-            check_interval = 10
-            waited = 0
-
-            self.logger.log_action("Warte auf Serverstart", f"Max: {total_wait}s")
-            time.sleep(30)
-            waited = 30
-            QMetaObject.invokeMethod(
-                self.progress_bar, "setValue", Qt.QueuedConnection, Q_ARG(int, 40)
-            )
-
-            while waited < total_wait:
-                try:
-                    result = subprocess.run(
-                        ["ping", "-c", "2", "-t", "3", nas_ip],
-                        capture_output=True,
-                        text=True,
-                        timeout=5,
-                    )
-
-                    if result.returncode == 0 and "bytes from" in result.stdout:
-                        self.logger.log_action(
-                            "Server startet", f"Erreichbar nach {waited}s"
-                        )
-                        QMetaObject.invokeMethod(
-                            self, "serverIsUp", Qt.QueuedConnection
-                        )
-                        return
-                except Exception as e:
-                    self.logger.log_error(
-                        "Ping während Wartezeit fehlgeschlagen", str(e), e
-                    )
-
-                progress = 40 + int((waited / total_wait) * 40)
-                QMetaObject.invokeMethod(
-                    self.progress_bar,
-                    "setValue",
-                    Qt.QueuedConnection,
-                    Q_ARG(int, progress),
-                )
-
-                time.sleep(check_interval)
-                waited += check_interval
-
-            self.logger.log_error(
-                "Serverstart timeout", f"Nach {total_wait}s nicht erreichbar"
-            )
-            QMetaObject.invokeMethod(self, "serverTimeout", Qt.QueuedConnection)
-        except Exception as e:
-            self.logger.log_error("Fehler im Wartethread", str(e), e)
-
-    @pyqtSlot()
-    def serverIsUp(self):
-        """Wird aufgerufen, wenn Server erfolgreich gestartet wurde."""
-        # ⭐ Guard: serverIsUp nur einmal pro Session
-        if getattr(self, "_server_up_processed", False):
-            self.logger.log_action(
-                "serverIsUp: bereits verarbeitet – ignoriert"
-            )
-            return
-
-        self._server_up_processed = True
-        try:
-            self.logger.log_action("Server erfolgreich gestartet")
-            self.say_message(tr("say_server_reachable"))
-
-            smb_wait = self.config.get("smb_wait_time", 30)
-            self.status_label.setText(
-                tr("status_waiting_smb").format(smb_wait)
-            )
-            self.status_label.repaint()
-            QApplication.processEvents()
-
-            if self.progress_bar:
-                self.progress_bar.setValue(70)
-
-            QTimer.singleShot(smb_wait * 1000, self._mountVolumesAfterDelay)
-        except Exception as e:
-            self.is_operation_running = False
-            self.logger.log_error("Fehler in serverIsUp", str(e), e)
-
-    @pyqtSlot()
-    def serverTimeout(self):
-        """Wird aufgerufen, wenn Server-Start timeoutet."""
-        try:
-            self.logger.log_action("Serverstart timeout")
-            self.say_message(tr("say_server_timeout"))
-            self.status_label.setText(tr("status_timeout"))
-            self.is_operation_running = False
-            QTimer.singleShot(3000, self.close)
-        except Exception as e:
-            self.is_operation_running = False
-            self.logger.log_error("Fehler in serverTimeout", str(e), e)
-
-    # ========================================
-    # VOLUME-MANAGEMENT
-    # ========================================
-
-    def on_volume_checkbox_changed(self, volume_name, state):
-        """Wird aufgerufen, wenn Volume-Checkbox geändert wird."""
-        try:
-            if hasattr(self, "auto_timer"):
-                self.auto_timer.stop()
-
-            QTimer.singleShot(
-                300, lambda: self.process_volume_change(volume_name, state)
-            )
-        except Exception as e:
-            self.logger.log_error("Fehler in on_volume_checkbox_changed", str(e), e)
-
-    def get_main_volume(self):
-        """
-        Gibt das erste Volume aus der Volume-Liste zurück.
-
-        ⭐ v2.3.0: Es gibt kein 'Haupt-Volume' mehr — alle Volumes
-        sind gleich behandelt. Diese Methode bleibt aus Kompatibilität
-        zu alten Aufrufen erhalten.
-        """
-        if self.all_volumes:
-            return self.all_volumes[0]
-        return ""
-
-    def process_volume_change(self, volume_name, state):
-        """
-        Verarbeitet Volume-Änderungen (Mounten/Auswerfen).
-
-        v2.3.0: Bei Fehler wird der Haken NICHT zurückgesetzt —
-        nur der Fehler wird geloggt. Der Nutzer entscheidet selbst,
-        ob er es nochmal versucht.
-        """
-        try:
-            if state:
-                self.logger.log_action("Volume mounten", volume_name)
-                self.status_label.setText(
-                    tr("status_mounting_volume").format(volume_name)
-                )
-                success = self.mount_single_volume(volume_name)
-                if not success:
-                    # ⭐ Haken NICHT zurücksetzen — nur loggen
-                    self.logger.log_error(
-                        "Volume mounten fehlgeschlagen", volume_name
-                    )
-                    self.say_message(tr("say_mount_error"))
-                    self.status_label.setText(
-                        tr("status_error").format(volume_name)
-                    )
-                else:
-                    self.logger.log_action("Volume gemountet", volume_name)
-                    self.say_message(tr("say_mount_volume").format(volume_name))
-                    self.status_label.setText(
-                        tr("status_mounted").format(volume_name)
-                    )
-            else:
-                self.logger.log_action("Volume auswerfen", volume_name)
-                self.say_message(tr("say_unmount_volume").format(volume_name))
-                self.status_label.setText(
-                    tr("status_unmounting").format(volume_name)
-                )
-                success = self.unmount_single_volume(volume_name)
-                if not success:
-                    # ⭐ Haken NICHT wieder setzen — nur loggen
-                    self.logger.log_error(
-                        "Volume auswerfen fehlgeschlagen", volume_name
-                    )
-                    self.say_message(tr("say_unmount_error"))
-                    self.status_label.setText(
-                        tr("status_error_unmount").format(volume_name)
-                    )
-                else:
-                    self.logger.log_action("Volume ausgewerfen", volume_name)
-                    self.status_label.setText(
-                        tr("status_unmounted").format(volume_name)
-                    )
-        except Exception as e:
-            self.logger.log_error("Fehler in process_volume_change", str(e), e)
-
-    def toggle_all_volumes(self, checked):
-        """Schaltet alle Volumes gleichzeitig um (v2.3.0: kein Haupt-Volume mehr)."""
-        for volume_name, checkbox in self.volume_checkboxes.items():
-            if checked and not checkbox.isChecked():
-                checkbox.setChecked(True)
-            elif not checked and checkbox.isChecked():
-                checkbox.setChecked(False)
-
-    def update_checkbox_status(self):
-        """Aktualisiert Checkbox-Status basierend auf gemounteten Volumes."""
-        try:
-            mount_result = subprocess.run(["mount"], capture_output=True, text=True)
-            mounted_text = mount_result.stdout
-
-            # ⭐ v2.3.0: Alle Volumes prüfen (kein Skip für Haupt-Volume)
-            for volume_name, checkbox in self.volume_checkboxes.items():
-                is_mounted = volume_name in mounted_text
-                checkbox.blockSignals(True)
-                checkbox.setChecked(is_mounted)
-                checkbox.blockSignals(False)
-
-            self.logger.log_action("Checkbox-Status aktualisiert")
-        except Exception as e:
-            self.logger.log_error("Fehler in update_checkbox_status", str(e), e)
-
-    def _mountVolumesAfterDelay(self):
-        """Mountet Volumes nach Verzögerung."""
-        # ⭐ Guard: Mount nur einmal starten
-        if getattr(self, "_mounting_in_progress", False):
-            self.logger.log_action(
-                "Mount bereits im Gange – Doppelanforderung ignoriert"
-            )
-            return
-
-        self._mounting_in_progress = True
-        try:
-            self.logger.log_action("Starte Volume-Mounting")
-            self.status_label.setText(tr("status_mounting"))
-
-            # ⭐ v2.3.0: Alle aktivierten Volumes mounten (kein Haupt-Volume mehr)
-            volumes_to_mount = list(self.startup_volumes)
-
-            if not volumes_to_mount:
-                self.logger.log_action(
-                    "Keine Volumes zum Mounten ausgewählt"
-                )
-                self.say_message(tr("say_mount_failed"))
-                self.status_label.setText(tr("status_mount_failed"))
-                self.is_operation_running = False
-                self._mounting_in_progress = False
-                QTimer.singleShot(2000, self.close)
-                return
-
-            success_count = 0
-            self.progress_bar.setValue(70)
-            successfully_mounted = []
-
-            mount_retries = self.config.get("mount_retries", 3)
-            total_volumes = len(volumes_to_mount)
-
-            for i, volume_name in enumerate(volumes_to_mount):
-                # Status mit Fortschritt anzeigen
-                self.status_label.setText(
-                    tr("status_mounting_progress").format(
-                        i + 1, total_volumes, volume_name
-                    )
-                )
-                self.status_label.repaint()
-                QApplication.processEvents()
-
-                success = self.mount_single_volume_with_retry(
-                    volume_name, retries=mount_retries
-                )
-
-                if success:
-                    success_count += 1
-                    successfully_mounted.append(volume_name)
-                    self.logger.log_action(
-                        "Volume erfolgreich gemountet", volume_name
-                    )
-                    self.status_label.setText(
-                        tr("status_mounted_progress").format(
-                            i + 1, total_volumes, volume_name
-                        )
-                    )
-                    self.status_label.repaint()
-                    QApplication.processEvents()
-                    self.say_message(
-                        tr("say_mount_volume").format(volume_name)
-                    )
-                    QApplication.processEvents()
-                else:
-                    self.logger.log_error(
-                        "Volume mounten fehlgeschlagen", volume_name
-                    )
-                    self.status_label.setText(
-                        tr("status_mount_failed_volume").format(volume_name)
-                    )
-                    self.status_label.repaint()
-                    QApplication.processEvents()
-
-                progress = 70 + int(((i + 1) / total_volumes) * 30)
-                self.progress_bar.setValue(progress)
-                QApplication.processEvents()
-                time.sleep(3)
-
-            self.progress_bar.setValue(100)
-            if success_count > 0:
-                self.logger.log_action(
-                    "Volume-Mounting abgeschlossen",
-                    f"{success_count} von {total_volumes} erfolgreich",
-                )
-                self.status_label.setText(
-                    f"{success_count} von {total_volumes} Volumes gemountet ✓"
-                )
-            else:
-                self.logger.log_error("Volume-Mounting komplett fehlgeschlagen")
-                self.say_message(tr("say_mount_failed"))
-                self.status_label.setText(tr("status_mount_failed"))
-
-            # Operation beendet
-            self.is_operation_running = False
-            self._mounting_in_progress = False
-            QTimer.singleShot(2000, self.close)
-        except Exception as e:
-            self.logger.log_error("Fehler in _mountVolumesAfterDelay", str(e), e)
-            self.is_operation_running = False
-            self._mounting_in_progress = False
-
-    def _is_smb_port_open(self, nas_ip: str, timeout: int = 3) -> bool:
-        """
-        Prüft, ob der SMB-Port (445) auf dem NAS erreichbar ist.
-
-        Wichtig: Wird VOR dem AppleScript-Mount aufgerufen, um zu
-        verhindern, dass macOS den "Verbindung fehlgeschlagen"-Dialog
-        zeigt (der entsteht, wenn mount volume auf einen noch nicht
-        bereiten SMB-Dienst trifft).
-        """
-        try:
-            # nc -z -w <timeout> <ip> 445
-            result = subprocess.run(
-                ["nc", "-z", "-w", str(timeout), nas_ip, "445"],
-                capture_output=True,
-                text=True,
-                timeout=timeout + 2,
-            )
-            return result.returncode == 0
-        except Exception:
-            return False
-
-    def mount_single_volume(self, volume_name):
-        """Mountet ein einzelnes Volume über SMB."""
-        try:
-            nas_user = self.config.get("nas_user")
-            nas_ip = self.config.get("nas_ip")
-
-            smb_url = f"smb://{nas_user}@{nas_ip}/{volume_name}"
-            apple_script = f'try\n  mount volume "{smb_url}"\n  return "success"\non error err\n  return "error"\nend try'
-
-            result = subprocess.run(
-                ["osascript", "-e", apple_script],
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-
-            return "success" in result.stdout
-        except Exception as e:
-            self.logger.log_error(
-                "mount_single_volume Fehler", f"{volume_name}: {e}", e
-            )
-            return False
-
-    def mount_single_volume_with_retry(self, volume_name, retries=3):
-        """Mountet ein Volume mit Wiederholungsversuchen (via AppleScript)."""
-        nas_user = self.config.get("nas_user")
-        nas_ip = self.config.get("nas_ip")
-
-        for attempt in range(retries):
-            try:
-                if attempt > 0:
-                    wait_time = 3 * attempt
-                    self.logger.log_action(
-                        "Volume-Mount Wiederholung",
-                        f"{volume_name} Versuch {attempt+1}/{retries} "
-                        f"nach {wait_time}s",
-                    )
-                    time.sleep(wait_time)
-
-                # ⭐ Ping-Check
-                ping_result = subprocess.run(
-                    ["ping", "-c", "1", "-t", "2", nas_ip],
-                    capture_output=True,
-                    text=True,
-                    timeout=3,
-                )
-                if ping_result.returncode != 0:
-                    self.logger.log_action(
-                        "NAS nicht erreichbar für Mount",
-                        f"{volume_name} – warte auf Server",
-                    )
-                    continue
-
-                # ⭐ Warm-up: SMB-Port (445) erreichbar?
-                # Verhindert den macOS-Dialog "Verbindung fehlgeschlagen"
-                if not self._is_smb_port_open(nas_ip, timeout=3):
-                    self.logger.log_action(
-                        "SMB-Port noch nicht offen",
-                        f"{volume_name} – warte auf SMB-Dienst",
-                    )
-                    time.sleep(2)
-                    continue
-
-                # ⭐ AppleScript-Mount mit 45 s Timeout
-                smb_url = f"smb://{nas_user}@{nas_ip}/{volume_name}"
-                apple_script = (
-                    f'try\n'
-                    f'  mount volume "{smb_url}"\n'
-                    f'  return "success"\n'
-                    f'on error err\n'
-                    f'  return "error: " & err\n'
-                    f'end try'
-                )
-
-                try:
-                    result = subprocess.run(
-                        ["osascript", "-e", apple_script],
-                        capture_output=True,
-                        text=True,
-                        timeout=45,   # ⬅️ 45 s statt 20 s
-                    )
-                except subprocess.TimeoutExpired:
-                    # ⭐ Sauberes terminate() statt kill -9
-                    # kill -9 hinterlässt hängende AppleEvents im Finder
-                    # → macOS zeigt den "Verbindung fehlgeschlagen"-Dialog
-                    self.logger.log_action(
-                        "AppleScript Mount Timeout – warte ab",
-                        f"{volume_name} Versuch {attempt+1}",
-                    )
-
-                if "success" in result.stdout:
-                    time.sleep(1)
-                    mount_check = subprocess.run(
-                        ["mount"], capture_output=True, text=True
-                    )
-                    if volume_name in mount_check.stdout:
-                        return True
-
-            except Exception as e:
-                self.logger.log_error(
-                    "Mount Fehler",
-                    f"{volume_name} Versuch {attempt+1}: {e}",
-                    e,
-                )
-
-        return False
-
-    def unmount_single_volume(self, volume_name):
-        """Wirft ein einzelnes Volume aus."""
-        try:
-            mount_check = subprocess.run(["mount"], capture_output=True, text=True)
-            if volume_name not in mount_check.stdout:
-                return True
-
-            apple_script = f"""
-            try
-                tell application "Finder"
-                    eject disk "{volume_name}"
-                end tell
-                return "success"
-            on error errMsg
-                try
-                    do shell script "diskutil unmount '/Volumes/{volume_name}'"
-                    return "success"
-                on error
-                    return "error"
-                end try
-            end try
-            """
-
-            result = subprocess.run(
-                ["osascript", "-e", apple_script],
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-
-            if "success" in result.stdout:
-                time.sleep(1)
-                mount_check = subprocess.run(["mount"], capture_output=True, text=True)
-                return volume_name not in mount_check.stdout
-            else:
-                safe_name = volume_name.replace(" ", r"\ ")
-                mount_point = f"/Volumes/{safe_name}"
-
-                result = subprocess.run(
-                    ["diskutil", "unmount", "force", mount_point],
-                    capture_output=True,
-                    text=True,
-                    timeout=10,
-                )
-
-                if result.returncode == 0:
-                    time.sleep(1)
-                    mount_check = subprocess.run(
-                        ["mount"], capture_output=True, text=True
-                    )
-                    return volume_name not in mount_check.stdout
-                else:
-                    subprocess.run(
-                        ["umount", "-f", mount_point],
-                        stderr=subprocess.DEVNULL,
-                        stdout=subprocess.DEVNULL,
-                        timeout=5,
-                    )
-                    time.sleep(1)
-                    mount_check = subprocess.run(
-                        ["mount"], capture_output=True, text=True
-                    )
-                    return volume_name not in mount_check.stdout
-
-        except Exception as e:
-            self.logger.log_error(
-                "unmount_single_volume Fehler", f"{volume_name}: {e}", e
-            )
-            return False
-
-    # umfangreiche Logausgaben sind auskommentiert
-    def ejectNetworkDrives(self) -> bool:
-        """
-        Wirft alle Netzwerklaufwerke aus.
-
-        Wichtig:
-          - `home` und `homes` sind System-Volumes. Ihr Auswurf wird
-            versucht, aber ein Fehlschlag oder automatisches Remount
-            durch macOS führt NICHT zu einem Fehler-Rückgabewert.
-          - Andere Volumes müssen erfolgreich ausgeworfen werden, sonst
-            gibt die Methode `False` zurück.
-          - Kein blockierender Dialog – der NAS-Shutdown läuft trotzdem.
-
-        Rückgabe:
-            True  → alle wichtigen Volumes weg (home/homes dürfen bleiben)
-            False → mindestens ein normales Volume ließ sich nicht auswerfen
-        """
-        # ═══════════════════════════════════════════════════════════════
-        # Umfangreiches Debug (bei Bedarf einkommentieren)
-        # ═══════════════════════════════════════════════════════════════
-        # print("\n" + "=" * 70)
-        # print("DEBUG ejectNetworkDrives() START")
-        # print("=" * 70)
-
-        self.logger.log_action("=== ejectNetworkDrives START ===")
-
-        # System-Volumes, die nicht zwingend ausgeworfen werden müssen
-        SYSTEM_VOLUMES_SOFT = {"home", "homes"}
-
-        try:
-            self.logger.log_action("Starte Auswerfen aller Netzwerklaufwerke")
-            all_volumes = list(self.volume_checkboxes.keys())
-
-            # Umfangreiches Debug (bei Bedarf einkommentieren)
-            # print(f"DEBUG all_volumes ({len(all_volumes)}): {all_volumes}")
-
-            # ─── Schritt 1: Welche Volumes sind gemountet? ───
-            mount_check = subprocess.run(
-                ["mount"], capture_output=True, text=True
-            )
-            mounted_volumes = []
-            soft_volumes = []
-            hard_volumes = []
-
-            for volume_name in all_volumes:
-                if volume_name in mount_check.stdout:
-                    mounted_volumes.append(volume_name)
-                    if volume_name in SYSTEM_VOLUMES_SOFT:
-                        soft_volumes.append(volume_name)
-                        self.logger.log_action(
-                            "Volume ist gemountet (System-Volume)",
-                            volume_name,
-                        )
-                    else:
-                        hard_volumes.append(volume_name)
-                        self.logger.log_action(
-                            "Volume ist gemountet",
-                            volume_name,
-                        )
-
-            self.logger.log_action(
-                "Mounted-Volumes",
-                f"{len(mounted_volumes)}: "
-                f"{', '.join(mounted_volumes) if mounted_volumes else '(keine)'}",
-            )
-
-            # Umfangreiches Debug (bei Bedarf einkommentieren)
-            # print(f"DEBUG mounted_volumes ({len(mounted_volumes)}): "
-            #       f"{mounted_volumes}")
-            # print(f"DEBUG soft_volumes ({len(soft_volumes)}): {soft_volumes}")
-            # print(f"DEBUG hard_volumes ({len(hard_volumes)}): {hard_volumes}")
-            # for line in mount_check.stdout.splitlines():
-            #     if "smbfs" in line.lower():
-            #         print(f"DEBUG   mount: {line.strip()[:140]}")
-
-            if not mounted_volumes:
-                self.logger.log_action("Keine Volumes zum Auswerfen gefunden")
-                return True
-
-            # ═══════════════════════════════════════════════════════════
-            # Schritt 2: Massenauswurf per AppleScript
-            # ═══════════════════════════════════════════════════════════
-            self.status_label.setText(tr("status_unmount_all"))
-            QApplication.processEvents()
-
-            applescript_cmd = """
-            tell application "Finder"
-                set ejectedVolumes to {}
-                try
-            """
-            for volume_name in mounted_volumes:
-                applescript_cmd += f'\n        eject disk "{volume_name}"'
-            applescript_cmd += """
-                    set ejectedVolumes to "success"
-                on error errMsg
-                    set ejectedVolumes to "error: " & errMsg
-                end try
-                return ejectedVolumes
-            end tell
-            """
-
-            try:
-                result = subprocess.run(
-                    ["osascript", "-e", applescript_cmd],
-                    capture_output=True,
-                    text=True,
-                    timeout=15,
-                )
-                self.logger.log_action(
-                    "AppleScript Massenauswurf",
-                    f"rc={result.returncode}, "
-                    f"stdout='{result.stdout.strip()[:80]}'",
-                )
-            except Exception as e:
-                self.logger.log_error(
-                    "AppleScript Auswerfen fehlgeschlagen", str(e), e
-                )
-
-            # Warte auf SMB-Teardown
-            QApplication.processEvents()
-            time.sleep(2)
-            QApplication.processEvents()
-
-            # ─── Schritt 3: Hängende Volumes einzeln nachbehandeln ───
-            mount_check = subprocess.run(
-                ["mount"], capture_output=True, text=True
-            )
-            remaining_volumes = [
-                v for v in mounted_volumes if v in mount_check.stdout
-            ]
-            self.logger.log_action(
-                "Nach AppleScript noch gemountet",
-                f"{len(remaining_volumes)}: "
-                f"{', '.join(remaining_volumes) if remaining_volumes else '(keine)'}",
-            )
-
-            # ═══════════════════════════════════════════════════════════
-            # Nachbehandlung pro hängendem Volume – 3 Stufen
-            # ═══════════════════════════════════════════════════════════
-            for volume_name in remaining_volumes:
-                try:
-                    # ⭐ KEIN Backslash — bei subprocess.run ist es
-                    # ein einzelnes Argument, kein Shell-Befehl!
-                    mount_point = f"/Volumes/{volume_name}"
-
-                    self.status_label.setText(
-                        tr("status_unmounting").format(volume_name)
-                    )
-                    QApplication.processEvents()
-
-                    self.logger.log_action(
-                        f"Nachbehandlung: {volume_name}",
-                        f"mount_point: {mount_point}",
-                    )
-
-                    # ─── Stufe 1: diskutil unmount (sanft) ───
-                    result = subprocess.run(
-                        ["diskutil", "unmount", mount_point],
-                        capture_output=True,
-                        text=True,
-                        timeout=10,
-                    )
-
-                    # Umfangreiches Debug (bei Bedarf einkommentieren)
-                    # print(f"DEBUG diskutil unmount {volume_name}: "
-                    #       f"rc={result.returncode}")
-                    # print(f"DEBUG   stdout: {result.stdout.strip()[:200]}")
-                    # print(f"DEBUG   stderr: {result.stderr.strip()[:200]}")
-
-                    if result.returncode == 0:
-                        self.logger.log_action(
-                            "Stufe 1 erfolgreich",
-                            f"{volume_name} ausgeworfen (sanft)",
-                        )
-                        continue
-
-                    # ─── Stufe 2: diskutil unmount force ───
-                    result = subprocess.run(
-                        ["diskutil", "unmount", "force", mount_point],
-                        capture_output=True,
-                        text=True,
-                        timeout=10,
-                    )
-
-                    # Umfangreiches Debug (bei Bedarf einkommentieren)
-                    # print(f"DEBUG diskutil unmount force {volume_name}: "
-                    #       f"rc={result.returncode}")
-                    # print(f"DEBUG   stdout: {result.stdout.strip()[:200]}")
-                    # print(f"DEBUG   stderr: {result.stderr.strip()[:200]}")
-
-                    if result.returncode == 0:
-                        self.logger.log_action(
-                            "Stufe 2 erfolgreich",
-                            f"{volume_name} ausgeworfen (force)",
-                        )
-                        continue
-
-                    # ─── Stufe 3: umount -f ───
-                    result = subprocess.run(
-                        ["umount", "-f", mount_point],
-                        capture_output=True,
-                        text=True,
-                        timeout=5,
-                    )
-
-                    # Umfangreiches Debug (bei Bedarf einkommentieren)
-                    # print(f"DEBUG umount -f {volume_name}: "
-                    #       f"rc={result.returncode}")
-
-                    if result.returncode == 0:
-                        self.logger.log_action(
-                            "Stufe 3 erfolgreich",
-                            f"{volume_name} ausgeworfen (umount -f)",
-                        )
-                    else:
-                        self.logger.log_action(
-                            "Alle Stufen fehlgeschlagen",
-                            f"{volume_name} konnte nicht ausgeworfen werden",
-                        )
-
-                except Exception as e:
-                    self.logger.log_error(
-                        "Fehler beim Auswerfen von Volume",
-                        f"{volume_name}: {e}",
-                        e,
-                    )
-
-                # Kurze Pause, damit Auto-Remounts erkannt werden
-                QApplication.processEvents()
-                time.sleep(1)
-                QApplication.processEvents()
-
-            # ═══════════════════════════════════════════════════════════
-            # Schritt 4: Prüfen, was tatsächlich weg ist
-            # ═══════════════════════════════════════════════════════════
-            QApplication.processEvents()
-            time.sleep(1)
-            QApplication.processEvents()
-
-            mount_check = subprocess.run(
-                ["mount"], capture_output=True, text=True
-            )
-
-            ausgeworfen = []
-            noch_da = []
-            for volume_name in mounted_volumes:
-                if volume_name in mount_check.stdout:
-                    noch_da.append(volume_name)
-                else:
-                    ausgeworfen.append(volume_name)
-
-            self.logger.log_action(
-                "Zwischenstand",
-                f"{len(ausgeworfen)} ausgeworfen, {len(noch_da)} noch gemountet",
-            )
-
-            # Merken, welche Volumes schon quittiert wurden
-            bereits_quittiert = set(ausgeworfen.copy())
-
-            # ═══════════════════════════════════════════════════════════
-            # Schritt 5: Sprachquittung für erfolgreich ausgeworfene
-            # ═══════════════════════════════════════════════════════════
-            for volume_name in ausgeworfen:
-                self.status_label.setText(
-                    tr("status_unmounting").format(volume_name)
-                )
-                QApplication.processEvents()
-                self.say_message(
-                    tr("say_unmount_volume").format(volume_name), wait=True
-                )
-                QApplication.processEvents()
-
-            # ═══════════════════════════════════════════════════════════
-            # Schritt 6: Zweite Chance für noch hängende Volumes
-            # ═══════════════════════════════════════════════════════════
-            if noch_da:
-                QApplication.processEvents()
-                time.sleep(2)
-                QApplication.processEvents()
-
-                mount_check = subprocess.run(
-                    ["mount"], capture_output=True, text=True
-                )
-                endgueltig_noch_da = []
-                for volume_name in noch_da:
-                    if volume_name in mount_check.stdout:
-                        endgueltig_noch_da.append(volume_name)
-                    else:
-                        # Zwischenzeitlich weg → quittieren, falls nicht schon
-                        if volume_name not in ausgeworfen:
-                            ausgeworfen.append(volume_name)
-                        if volume_name not in bereits_quittiert:
-                            self.status_label.setText(
-                                tr("status_unmounting").format(volume_name)
-                            )
-                            QApplication.processEvents()
-                            self.say_message(
-                                tr("say_unmount_volume").format(volume_name),
-                                wait=True,
-                            )
-                            QApplication.processEvents()
-                            bereits_quittiert.add(volume_name)
-                noch_da = endgueltig_noch_da
-
-            # ═══════════════════════════════════════════════════════════
-            # Schritt 7: Auswertung
-            # ═══════════════════════════════════════════════════════════
-            hard_noch_da = [v for v in noch_da if v in hard_volumes]
-            soft_noch_da = [v for v in noch_da if v in soft_volumes]
-
-            # ─── Sonderfall: home bleibt systembedingt gemountet ───
-            # macOS remountet den Home-Ordner automatisch (autofs, automounted).
-            # Das ist unkritisch für den NAS-Shutdown.
-            auto_remounted = []
-            for v in soft_noch_da.copy():
-                if v == "home":
-                    auto_remounted.append(v)
-                    soft_noch_da.remove(v)
-
-            if auto_remounted:
-                self.logger.log_action(
-                    "home wurde von macOS automatisch neu gemountet",
-                    "Auswurf nicht dauerhaft möglich – wird toleriert",
-                )
-
-            # ─── Auswertung loggen ───
-            self.logger.log_action(
-                "Auswertung",
-                f"{len(ausgeworfen)} ausgeworfen, "
-                f"{len(hard_noch_da)} normale Volumes hängen, "
-                f"{len(soft_noch_da)} System-Volumes hängen, "
-                f"{len(auto_remounted)} auto-remountet",
-            )
-
-            # ═══════════════════════════════════════════════════════════
-            # Schritt 8: Ergebnis
-            # ═══════════════════════════════════════════════════════════
-            if hard_noch_da:
-                 # ⭐ Nur Log – keine Sprachausgabe, keine Warnung
-                self.logger.log_error(
-                    "Volumes konnten nicht ausgeworfen werden",
-                    f"{len(hard_noch_da)}: {', '.join(hard_noch_da)}",
-                )
-                # self.say_message(tr("say_unmount_error"))
-                self.logger.log_action(
-                    "=== ejectNetworkDrives ENDE (False) ==="
-                )
-                return False
-            else:
-                # Alle wichtigen Volumes weg
-                if auto_remounted:
-                    self.logger.log_action(
-                        "Alle wichtigen Volumes ausgeworfen. "
-                        "home wurde von macOS auto-remountet und toleriert.",
-                    )
-                elif soft_noch_da:
-                    self.logger.log_action(
-                        "Alle wichtigen Volumes ausgeworfen. "
-                        "System-Volumes konnten nicht ausgeworfen werden.",
-                        f"{', '.join(soft_noch_da)}",
-                    )
-                else:
-                    self.logger.log_action(
-                        "Alle Volumes erfolgreich ausgeworfen",
-                        f"{len(ausgeworfen)} Volumes",
-                    )
-
-                self.logger.log_action(
-                    "=== ejectNetworkDrives ENDE (True) ==="
-                )
-                return True
-
-        except Exception as e:
-            self.logger.log_error("ejectNetworkDrives Fehler", str(e), e)
-            self.logger.log_action(
-                "=== ejectNetworkDrives ENDE (Exception) ==="
-            )
-            return False
-
-    def _msgbox_question_with_timeout(self, title: str, text: str,
-                                      timeout_seconds: int = 3,
-                                      default_no: bool = True) -> bool:
-        """
-        Zeigt eine Ja/Nein-MessageBox mit Timeout.
-        Nach `timeout_seconds` wird automatisch `default_no` verwendet.
-
-        Rückgabe:
-            True  → Ja geklickt (oder Timeout mit default_no=False)
-            False → Nein geklickt (oder Timeout mit default_no=True)
-        """
-        msg = QMessageBox(self)
-        msg.setWindowTitle(title)
-        msg.setIcon(QMessageBox.Question)
-        msg.setText(text)
-        msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
-
-        if default_no:
-            msg.setDefaultButton(QMessageBox.No)
-        else:
-            msg.setDefaultButton(QMessageBox.Yes)
-
-        msg.button(QMessageBox.Yes).setText(tr("btn_yes"))
-        msg.button(QMessageBox.No).setText(tr("btn_no"))
-
-        # Timer für Auto-Close
-        timer = QTimer()
-        timer.setSingleShot(True)
-
-        def _timeout():
-            try:
-                msg.done(QMessageBox.Yes if not default_no else QMessageBox.No)
-            except Exception:
-                pass
-
-        timer.timeout.connect(_timeout)
-        timer.start(timeout_seconds * 1000)
-
-        result = msg.exec_()
-        timer.stop()
-
-        return result == QMessageBox.Yes
-
-    def _is_volume_mounted(self, volume_name: str) -> bool:
-        """Prüft, ob ein Volume aktuell gemountet ist."""
-        try:
-            result = subprocess.run(
-                ["mount"], capture_output=True, text=True, timeout=5
-            )
-            return volume_name in result.stdout
-        except Exception:
-            return False
-
-    # =====================================
-    # HERUNTERFAHREN und SYSTEMOPERATIONEN
-    # =====================================
-
-    def detect_nas_vendor(self) -> tuple:
-        """
-        Erkennt den NAS-Hersteller per SSH.
-
-        Liest aus:
-          - /etc/os-release      (Linux-Standard)
-          - /etc/synoinfo.conf   (Synology-spezifisch)
-          - uname -a             (Fallback für alle Systeme)
-
-        Rückgabe:
-            (vendor_key: str or None, raw_output: str)
-            vendor_key = None → Erkennung fehlgeschlagen
-        """
-        nas_user = self.config.get("nas_user", "")
-        nas_ip = self.config.get("nas_ip", "")
-        ssh_key = self.config.get("ssh_key_path", "")
-
-        if not nas_user or not nas_ip or not ssh_key:
-            self.logger.log_action(
-                "Auto-Erkennung: Unvollständige SSH-Konfiguration"
-            )
-            return (None, "")
-
-        expanded_key = os.path.expanduser(ssh_key)
-
-        # Prüfen, ob der SSH-Key existiert
-        if not os.path.exists(expanded_key):
-            self.logger.log_error(
-                "Auto-Erkennung: SSH-Key nicht gefunden",
-                f"Pfad: {expanded_key}",
-            )
-            return (None, f"SSH-Key nicht gefunden: {expanded_key}")
-
-        # ─── SSH-Befehl: OS-Info auslesen ───
-        # Wir kombinieren mehrere Quellen — Linux, Synology, QNAP, macOS
-        ssh_commands = (
-            "cat /etc/os-release 2>/dev/null; "
-            "echo '---SYNO---'; "
-            "cat /etc/synoinfo.conf 2>/dev/null | head -20; "
-            "echo '---QNAP---'; "
-            "cat /etc/config/uLinux.conf 2>/dev/null | head -20; "
-            "echo '---UNAME---'; "
-            "uname -a 2>/dev/null"
-        )
-
-        cmd = [
-            "ssh",
-            "-i", expanded_key,   # ⬅️ KORREKT: expandierter Pfad
-            "-o", "ConnectTimeout=5",
-            "-o", "BatchMode=yes",
-            "-o", "StrictHostKeyChecking=no",
-            f"{nas_user}@{nas_ip}",
-            ssh_commands,
-        ]
-
-        self.logger.log_action(
-            "Auto-Erkennung gestartet",
-            f"SSH zu {nas_user}@{nas_ip}",
-        )
-
-        try:
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=8,
-            )
-
-            if result.returncode != 0:
-                error_text = result.stderr.strip()[:200]
-                self.logger.log_error(
-                    "SSH-Verbindung bei Auto-Erkennung fehlgeschlagen",
-                    f"rc={result.returncode}, err={error_text}",
-                )
-                return (None, error_text)
-
-            output = result.stdout
-            self.logger.log_action(
-                "SSH-Abfrage erfolgreich",
-                f"Ausgabe-Länge: {len(output)} Zeichen",
-            )
-
-            # Umfangreiches Debug (bei Bedarf einkommentieren)
-            # print("DEBUG Auto-Erkennung Ausgabe:")
-            # print(output[:1000])
-
-            # ─── Muster-Vergleich ───
-            vendor_key = NasVendor.detect_vendor_from_os_info(output)
-
-            if vendor_key:
-                self.logger.log_action(
-                    "Hersteller erkannt",
-                    f"{vendor_key}",
-                )
-                return (vendor_key, output)
-            else:
-                self.logger.log_action(
-                    "Hersteller konnte nicht erkannt werden",
-                    f"Ausgabe: {output[:200]}",
-                )
-                return (None, output)
-
-        except subprocess.TimeoutExpired:
-            self.logger.log_error(
-                "Auto-Erkennung Timeout",
-                "SSH-Verbindung hat nicht innerhalb von 15 s geantwortet",
-            )
-            return (None, "Timeout")
-        except Exception as e:
-            self.logger.log_error(
-                "Auto-Erkennung Fehler", str(e), e
-            )
-            return (None, str(e))
-
-    def detect_nas_volumes(self) -> list:
-        """
-        Erkennt die verfügbaren Volume-Namen auf dem NAS.
-
-        Strategie (hersteller-spezifisch mit Fallbacks):
-          1. SSH: Hersteller-spezifische Pfade durchsuchen
-             (z.B. /volume1, /share, /mnt)
-             — Befehle werden in Häppchen aufgeteilt, damit die
-               SSH-Argumentgrenze nicht überschritten wird.
-             — Trennzeichen `@@@PATH:...@@@` statt `###`.
-             — `; true` am Ende → Exit-Code immer 0.
-          2. SSH: smbclient (Fallback für ältere NAS-Konfigurationen)
-          3. Rückgabe: Liste von Volume-Namen (Strings)
-
-        Rückgabe:
-            Liste der gefundenen Volume-Namen oder leere Liste.
-        """
-        nas_user = self.config.get("nas_user", "")
-        nas_ip = self.config.get("nas_ip", "")
-        ssh_key = self.config.get("ssh_key_path", "")
-        vendor_key = self.config.get("nas_vendor", "linux_generic")
-
-        if not nas_user or not nas_ip or not ssh_key:
-            self.logger.log_action(
-                "Volume-Erkennung: Unvollständige SSH-Konfiguration"
-            )
-            return []
-
-        expanded_key = os.path.expanduser(ssh_key)
-
-        if not os.path.exists(expanded_key):
-            self.logger.log_error(
-                "Volume-Erkennung: SSH-Key nicht gefunden",
-                f"Pfad: {expanded_key}",
-            )
-            return []
-
-        # ─── SSH-Key in den Agent laden ───
-        try:
-            subprocess.run(
-                ["ssh-add", expanded_key],
-                capture_output=True,
-                text=True,
-                timeout=5,
-            )
-        except Exception:
-            pass
-
-        # ═══════════════════════════════════════════════════════════════
-        # Methode 1: Hersteller-spezifische Pfade prüfen
-        # ═══════════════════════════════════════════════════════════════
-        vendor = NasVendor.get_vendor(vendor_key)
-        if vendor and vendor.get("volume_paths"):
-            paths = vendor["volume_paths"]
-            self.logger.log_action(
-                "Volume-Erkennung: Hersteller-spezifische Pfade",
-                f"Hersteller: {vendor_key}, Pfade: {paths}",
-            )
-
-            # ─── Pfade in Häppchen aufteilen (SSH-Argumentgrenze) ───
-            MAX_CMD_LENGTH = 4000
-            chunks = []
-            current_chunk = []
-            current_length = 0
-
-            for p in paths:
-                cmd_part = f"printf '@@@PATH:{p}@@@\\n'; ls -1 {p} 2>/dev/null"
-                part_length = len(cmd_part) + 2  # +2 für "; "
-                if current_length + part_length > MAX_CMD_LENGTH and current_chunk:
-                    chunks.append(current_chunk)
-                    current_chunk = [p]
-                    current_length = part_length
-                else:
-                    current_chunk.append(p)
-                    current_length += part_length
-
-            if current_chunk:
-                chunks.append(current_chunk)
-
-            self.logger.log_action(
-                "Volume-Erkennung: Pfad-Häppchen gebildet",
-                f"{len(chunks)} Häppchen für {len(paths)} Pfade",
-            )
-
-            # ─── Jedes Häppchen per SSH abfragen ───
-            all_output = []
-
-            for chunk_idx, chunk_paths in enumerate(chunks, start=1):
-                # ⭐ Wichtig: `; true` am Ende → Exit-Code immer 0,
-                # auch wenn einzelne `ls` fehlschlagen (z.B. /volume4
-                # existiert nicht).
-                ls_commands = "; ".join(
-                    f"printf '@@@PATH:{p}@@@\\n'; ls -1 {p} 2>/dev/null"
-                    for p in chunk_paths
-                ) + "; true"
-
-                self.logger.log_action(
-                    f"Volume-Erkennung: Häppchen {chunk_idx}/{len(chunks)}",
-                    f"Pfade: {chunk_paths}, Befehl-Länge: {len(ls_commands)}",
-                )
-
-                cmd = [
-                    "ssh",
-                    "-i", expanded_key,
-                    "-o", "ConnectTimeout=5",
-                    "-o", "BatchMode=yes",
-                    "-o", "StrictHostKeyChecking=no",
-                    f"{nas_user}@{nas_ip}",
-                    ls_commands,
-                ]
-
-                try:
-                    result = subprocess.run(
-                        cmd,
-                        capture_output=True,
-                        text=True,
-                        timeout=15,
-                    )
-
-                    # ⭐ Ausgabe verwenden, WENN Daten vorhanden sind —
-                    # unabhängig vom Exit-Code (weil `; true` eigentlich
-                    # für rc=0 sorgt, aber wir sind defensiv).
-                    if result.stdout and result.stdout.strip():
-                        all_output.append(result.stdout)
-                        self.logger.log_action(
-                            f"Häppchen {chunk_idx}/{len(chunks)} OK",
-                            f"rc={result.returncode}, "
-                            f"stdout-Länge: {len(result.stdout)}",
-                        )
-                    else:
-                        self.logger.log_action(
-                            f"Häppchen {chunk_idx}/{len(chunks)}: "
-                            f"keine Ausgabe",
-                            f"rc={result.returncode}, "
-                            f"stderr='{result.stderr.strip()[:150]}'",
-                        )
-                except subprocess.TimeoutExpired:
-                    self.logger.log_error(
-                        f"Häppchen {chunk_idx} Timeout", "SSH >15s"
-                    )
-                except Exception as e:
-                    self.logger.log_error(
-                        f"Häppchen {chunk_idx} Fehler", str(e), e
-                    )
-
-            # ─── Ausgabe parsen ───
-            if all_output:
-                output = "\n".join(all_output)
-                volumes = self._parse_volume_ls_output(output)
-
-                if volumes:
-                    self.logger.log_action(
-                        "Volume-Erkennung erfolgreich (Hersteller-Pfade)",
-                        f"{len(volumes)} Volumes: "
-                        f"{', '.join(volumes[:5])}"
-                        + (
-                            f" ... (+{len(volumes)-5})"
-                            if len(volumes) > 5
-                            else ""
-                        ),
-                    )
-                    return volumes
-                else:
-                    self.logger.log_action(
-                        "Volume-Erkennung: Keine Volumes in Hersteller-Pfaden",
-                    )
-            else:
-                self.logger.log_action(
-                    "Volume-Erkennung: Kein Häppchen lieferte Ausgabe",
-                )
-
-        # ═══════════════════════════════════════════════════════════════
-        # Methode 2: Fallback via smbclient
-        # ═══════════════════════════════════════════════════════════════
-        self.logger.log_action("Volume-Erkennung: Fallback smbclient")
-
-        cmd = [
-            "ssh",
-            "-i", expanded_key,
-            "-o", "ConnectTimeout=5",
-            "-o", "BatchMode=yes",
-            "-o", "StrictHostKeyChecking=no",
-            f"{nas_user}@{nas_ip}",
-            "smbclient -L localhost -N 2>/dev/null | "
-            "grep -E '^[A-Za-z0-9_]+[[:space:]]+Disk' | awk '{print $1}'",
-        ]
-
-        try:
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=15,
-            )
-
-            if result.returncode == 0 and result.stdout.strip():
-                volumes = [
-                    line.strip()
-                    for line in result.stdout.splitlines()
-                    if line.strip()
-                ]
-                if volumes:
-                    self.logger.log_action(
-                        "Volume-Erkennung erfolgreich (smbclient)",
-                        f"{len(volumes)} Volumes",
-                    )
-                    return volumes
-        except Exception as e:
-            self.logger.log_error("Volume-Erkennung smbclient Fehler", str(e), e)
-
-        # ═══════════════════════════════════════════════════════════════
-        # Keine Volumes gefunden
-        # ═══════════════════════════════════════════════════════════════
-        self.logger.log_action("Volume-Erkennung: Keine Volumes gefunden")
-        return []
-
-    def _parse_volume_ls_output(self, output: str) -> list:
-        """
-        Parst die Ausgabe von `ls -1 <path>` für mehrere Pfade.
-
-        Format:
-            @@@PATH:/volume1@@@
-            Dokumente
-            Bilder
-            @@@PATH:/volume2@@@
-            Backup
-            ...
-
-        Filtert System-Dateien und -Ordner heraus.
-
-        Rückgabe:
-            Liste der Volume-Namen (ohne Duplikate).
-        """
-        volumes = []
-        current_path = None
-
-        # System-Dateien und -Ordner die ignoriert werden
-        skip_prefixes = ("@", ".")
-        skip_exact = {
-            "aquota.group",
-            "aquota.user",
-            "synoquota.db",
-            "lost+found",
-            "#recycle",
-        }
-        skip_contains = ("quota",)   # .group, .user, .db mit "quota" im Namen
-
-        for line in output.splitlines():
-            line = line.strip()
-            if not line:
-                continue
-
-            # ⭐ @@@ statt ### (Shell-Kommentarzeichen!)
-            if line.startswith("@@@PATH:") and line.endswith("@@@"):
-                current_path = line[8:-3]
-                continue
-
-            if not current_path:
-                continue
-
-            # ─── Filter 1: beginnt mit @ oder . ───
-            if line.startswith(skip_prefixes):
-                continue
-
-            # ─── Filter 2: exakte System-Dateien ───
-            if line in skip_exact:
-                continue
-
-            # ─── Filter 3: enthält "quota" (aquota, synoquota, ...) ───
-            line_lower = line.lower()
-            if any(pat in line_lower for pat in skip_contains):
-                continue
-
-            # ─── Gültiges Volume ───
-            if line not in volumes:
-                volumes.append(line)
-
-        return volumes
-
-    def _get_vendor_shutdown_commands(self) -> list:
-        """
-        Gibt die Shutdown-Befehle für den aktuellen Hersteller zurück.
-
-        Sonderfall `custom`: Der User hat einen eigenen Befehl
-        (oder mehrere, durch `;` getrennt) eingetragen.
-        """
-        try:
-            vendor_key = self.config.get("nas_vendor", "linux_generic")
-
-            # ═══════════════════════════════════════════════════════
-            # Sonderfall: Benutzerdefiniert
-            # ═══════════════════════════════════════════════════════
-            if vendor_key == "custom":
-                custom_cmd = self.config.get(
-                    "custom_shutdown_command", "sudo shutdown -h now"
-                )
-                # Mehrere Befehle durch `;` trennen
-                commands = [
-                    c.strip() for c in custom_cmd.split(";") if c.strip()
-                ]
-                if commands:
-                    self.logger.log_action(
-                        "Benutzerdefinierter Shutdown-Befehl",
-                        f"{len(commands)} Befehl(e): {commands}",
-                    )
-                    return commands
-                else:
-                    # Fallback auf Default
-                    self.logger.log_action(
-                        "Benutzerdefinierter Befehl leer, "
-                        "verwende Standard",
-                    )
-                    return ["sudo shutdown -h now"]
-
-            # ═══════════════════════════════════════════════════════
-            # Standard-Hersteller
-            # ═══════════════════════════════════════════════════════
-            vendor = NasVendor.get_vendor(vendor_key)
-
-            if vendor and vendor.get("shutdown_commands"):
-                return vendor["shutdown_commands"]
-
-            # Fallback: Generische Linux-Befehle
-            self.logger.log_action(
-                "Kein Hersteller-Shutdown gefunden, verwende generische Linux-Befehle",
-                f"Hersteller: {vendor_key}",
-            )
-            generic = NasVendor.get_vendor("linux_generic")
-            return generic["shutdown_commands"]
-        except Exception as e:
-            self.logger.log_error(
-                "Fehler beim Laden der Shutdown-Befehle", str(e), e
-            )
-            # Absolute Notfall-Liste
-            return [
-                "sudo shutdown -h now",
-                "sudo poweroff",
-            ]
-
-    def _try_shutdown_commands(self) -> tuple:
-        """
-        Versucht die Shutdown-Befehle des gewählten Herstellers
-        nacheinander, bis einer funktioniert.
-
-        Hersteller Erster Befehl Falls der fehlschlägt
-        Synology sudo shutdown -h now sudo synopoweroff, sudo poweroff
-        QNAP sudo shutdown -h now sudo poweroff, poweroff
-        TrueNAS sudo shutdown -h now sudo poweroff, /sbin/shutdown
-        Unraid powerdown sudo powerdown, sudo shutdown
-        Windows shutdown /s /t 0 powershell Stop-Computer
-
-        Rückgabe:
-            (success: bool, used_command: str)
-        """
-        nas_user = self.config.get("nas_user")
-        nas_ip = self.config.get("nas_ip")
-        ssh_key = self.config.get("ssh_key_path")
-
-        commands = self._get_vendor_shutdown_commands()
-
-        self.logger.log_action(
-            "Shutdown-Befehlskette gestartet",
-            f"Anzahl: {len(commands)}",
-        )
-
-        for idx, cmd_str in enumerate(commands, start=1):
-            self.logger.log_action(
-                f"Shutdown-Versuch {idx}/{len(commands)}",
-                cmd_str,
-            )
-
-            # SSH-Verbindung mit Timeout aufbauen und Befehl senden
-            cmd = [
-                "ssh",
-                "-i", ssh_key,
-                "-o", "ConnectTimeout=5",
-                "-o", "BatchMode=yes",
-                "-o", "StrictHostKeyChecking=no",
-                f"{nas_user}@{nas_ip}",
-                cmd_str,
-            ]
-
-            try:
-                process = subprocess.Popen(
-                    cmd,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.PIPE,
-                )
-
-                # 3 Sekunden warten — dann Status prüfen
-                try:
-                    _, stderr_output = process.communicate(timeout=3)
-                    returncode = process.returncode
-                except subprocess.TimeoutExpired:
-                    # Prozess läuft noch → wahrscheinlich erfolgreich
-                    # (weil NAS bereits herunterfährt, SSH-Verbindung bricht ab)
-                    self.logger.log_action(
-                        f"Shutdown-Versuch {idx} läuft noch – "
-                        "interpretiere als Erfolg",
-                        cmd_str,
-                    )
-                    return (True, cmd_str)
-
-                # Prozess beendet → Rückgabewert prüfen
-                if returncode == 0:
-                    self.logger.log_action(
-                        f"Shutdown-Versuch {idx} erfolgreich",
-                        cmd_str,
-                    )
-                    return (True, cmd_str)
-                else:
-                    error_text = (
-                        stderr_output.decode("utf-8", errors="replace")[:200]
-                        if stderr_output else ""
-                    )
-                    self.logger.log_action(
-                        f"Shutdown-Versuch {idx} fehlgeschlagen",
-                        f"rc={returncode}, err={error_text}",
-                    )
-                    # Nächsten Befehl versuchen
-                    continue
-
-            except Exception as e:
-                self.logger.log_error(
-                    f"Shutdown-Versuch {idx} Ausnahme",
-                    f"{cmd_str}: {e}",
-                    e,
-                )
-                continue
-
-        # Alle Befehle fehlgeschlagen
-        self.logger.log_error(
-            "Alle Shutdown-Befehle fehlgeschlagen",
-            f"Hersteller: {self.config.get('nas_vendor')}, "
-            f"Versuche: {len(commands)}",
-        )
-        return (False, "")
-
-    def shutdownNAS(self):
-        """
-        Fährt den NAS-Server herunter.
-        Nutzt die hersteller-spezifische Shutdown-Befehlskette.
-
-        Gibt True zurück, wenn ein Befehl erfolgreich gesendet wurde.
-        """
-        try:
-            nas_ip = self.config.get("nas_ip")
-            ssh_key = self.config.get("ssh_key_path")
-
-            self.logger.log_action(
-                "Starte NAS-Shutdown",
-                f"IP: {nas_ip}, Hersteller: {self.config.get('nas_vendor')}",
-            )
-            self.status_label.setText("Sende Shutdown-Befehl an NAS...")
-            QApplication.processEvents()
-
-            # SSH-Key zum Agent hinzufügen (einmalig)
-            try:
-                expanded_key = os.path.expanduser(ssh_key)
-                self.logger.log_action("Lade SSH-Key in den Agent...")
-                subprocess.run(
-                    ["ssh-add", expanded_key],
-                    capture_output=True,
-                    text=True,
-                    timeout=5,
-                )
-            except Exception as e:
-                self.logger.log_error(
-                    "Fehler beim Laden des SSH-Keys", str(e), e
-                )
-
-            # Befehlskette durchlaufen
-            success, used_command = self._try_shutdown_commands()
-
-            if success:
-                self.logger.log_action(
-                    "NAS-Shutdown erfolgreich",
-                    f"Verwendeter Befehl: {used_command}",
-                )
-                self.status_label.setText(tr("status_shutdown_cmd"))
-                return True
-            else:
-                self.logger.log_error(
-                    "NAS-Shutdown komplett fehlgeschlagen",
-                    "Kein Befehl hat funktioniert",
-                )
-                self.status_label.setText(
-                    "❌ NAS-Shutdown fehlgeschlagen – siehe Log"
-                )
-                return False
-
-        except Exception as e:
-            self.logger.log_error("shutdownNAS Fehler", str(e), e)
-            self.status_label.setText("❌ Fehler beim Senden des Shutdown-Befehls")
-            return False
-
-    def shutdownMac(self):
-        """Fährt den lokalen Mac herunter.
-
-        Startet einen 2-Sekunden-Timer, damit die GUI noch aktualisiert
-        werden kann, und ruft dann die eigentliche Shutdown-Logik auf.
-        """
-        try:
-            self.logger.log_action("Starte Mac-Shutdown")
-            self.status_label.setText("Fahre Mac herunter...")
-            QApplication.processEvents()
-            # Warte 2 Sekunden, damit GUI aktualisiert wird,
-            # dann eigentliche Shutdown-Logik ausführen
-            QTimer.singleShot(2000, self._execute_mac_shutdown)
-        except Exception as e:
-            self.logger.log_error("shutdownMac Fehler", str(e), e)
-
-    def _execute_mac_shutdown(self):
-        """Führt den tatsächlichen Mac-Shutdown aus – mehrstufiger Ansatz.
-
-        Versuch 1: sudo -n (NOPASSWD-Regel) – ohne Passwort
-        Versuch 2: Keychain-Passwort + sudo -S
-        Versuch 3: Fallback – bisheriges Verhalten
-        """
-        # ═══════════════════════════════════════════════════
-        # Versuch 1: sudo -n (NOPASSWD-Regel, keine Eingabe)
-        # ═══════════════════════════════════════════════════
-        try:
-            result = subprocess.run(
-                ["sudo", "-n", "shutdown", "-h", "now"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-            if result.returncode == 0:
-                self.logger.log_action(
-                    "Mac-Shutdown via sudo -n erfolgreich"
-                )
-                return
-            else:
-                self.logger.log_action(
-                    "sudo -n fehlgeschlagen – versuche Keychain-Passwort",
-                    f"stderr: {result.stderr.strip()[:200]}",
-                )
-        except Exception as e:
-            self.logger.log_error(
-                "sudo -n Aufruf fehlgeschlagen", str(e), e
-            )
-
-        # ═══════════════════════════════════════════════════
-        # Versuch 2: Passwort aus Keychain verwenden
-        # ═══════════════════════════════════════════════════
-        keychain_pw = MacKeychainHelper.get_password()
-        if keychain_pw:
-            try:
-                # -S = Passwort von stdin lesen
-                # -k = sudo-Cache löschen (erzwingt neue Auth)
-                result = subprocess.run(
-                    ["sudo", "-S", "-k", "shutdown", "-h", "now"],
-                    input=f"{keychain_pw}\n",
-                    capture_output=True,
-                    text=True,
-                    timeout=10,
-                )
-                if result.returncode == 0:
-                    self.logger.log_action(
-                        "Mac-Shutdown via Keychain-Passwort erfolgreich"
-                    )
-                    return
-                else:
-                    # Keychain-Passwort falsch → aus Keychain löschen,
-                    # damit beim nächsten Timer neu gefragt wird
-                    self.logger.log_error(
-                        "Keychain-Passwort abgelehnt",
-                        f"stderr: {result.stderr.strip()[:200]}",
-                    )
-                    MacKeychainHelper.delete_password()
-                    self.logger.log_action(
-                        "Ungültiges Keychain-Passwort gelöscht – "
-                        "wird beim nächsten Timer neu abgefragt"
-                    )
-            except Exception as e:
-                self.logger.log_error(
-                    "Keychain-Shutdown fehlgeschlagen", str(e), e
-                )
-
-        # ═══════════════════════════════════════════════════
-        # Versuch 3: Bisheriges Verhalten (Fallback, ohne Passwort)
-        # ═══════════════════════════════════════════════════
-        try:
-            self.logger.log_action(
-                "Mac-Shutdown: Fallback (sudo ohne Passwort)"
-            )
-            subprocess.run(
-                ["sudo", "shutdown", "-h", "now"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-        except Exception as e:
-            self.logger.log_error(
-                "Mac-Shutdown Fallback fehlgeschlagen", str(e), e
-            )
-
-    """Notlösung wenn NAS Shutdown nicht mehr funktioniert:
-        falls einmal der ssh key nicht mehr akzeptiert wird hilf u.U. folgendes im Terminal:
-        # 1. Prüfen ob SSH-Key existiert und korrekte Berechtigungen hat
-        ls -la ~/.ssh/id_rsa
-        # Sollte sein: -rw------- (600)
-
-        # 2. Prüfen ob der Key im SSH-Agent geladen ist
-        # Sollte den Fingerprint des Keys anzeigen
-        ssh-add -l
-
-        # falls nicht
-        # 3. SSH-Key zum SSH-Agent hinzufügen
-        ssh-add ~/.ssh/id_rsa
-
-        # 4. Prüfen ob der Key jetzt geladen ist
-        ssh-add -l
-        # Sollte jetzt den Fingerprint des Keys anzeigen
-    """
 
     # =====================
     # TASTATUR-HANDLING
@@ -22355,11 +21326,15 @@ class AnyNasPy(QMainWindow):
 
     def keyPressEvent(self, event):
         """Behandelt Tastaturengaben."""
-        if event.key() == Qt.Key_Escape:
+        # FIX: Qt.Key.Key_Escape (statt Qt.Key_Escape)
+        if event.key() == Qt.Key.Key_Escape:
             self.logger.log_action("ESC gedrückt - App wird geschlossen")
             self.status_label.setText(tr("status_esc"))
             QTimer.singleShot(500, self.close)
-        elif event.key() == Qt.Key_Return or event.key() == Qt.Key_Enter:
+        elif (
+            event.key() == Qt.Key.Key_Return
+            or event.key() == Qt.Key.Key_Enter
+        ):
             focused_widget = self.focusWidget()
             if isinstance(focused_widget, QPushButton):
                 focused_widget.click()
@@ -22369,12 +21344,11 @@ class AnyNasPy(QMainWindow):
     def check_for_updates_auto(self):
         """Automatische Versionsprüfung beim Start (max. 1× pro 24 Stunden)."""
         try:
-            # Prüfen ob heute schon erfolgreich geprüft wurde
             should_check = True
             try:
                 if self.last_check_file.exists():
                     last = float(self.last_check_file.read_text().strip())
-                    if time.time() - last < 86400:  # 24 h
+                    if time.time() - last < 86400:
                         should_check = False
             except Exception:
                 should_check = True
@@ -22382,13 +21356,10 @@ class AnyNasPy(QMainWindow):
             if not should_check:
                 return
 
-            # Prüfung durchführen
             result = VersionManager.check_for_updates(
                 self, show_no_update=False
             )
 
-            # Nur bei erfolgreicher Prüfung Zeitstempel setzen
-            # None = Fehler → beim nächsten Start erneut versuchen
             if result is not None:
                 try:
                     self.last_check_file.parent.mkdir(
@@ -22397,7 +21368,8 @@ class AnyNasPy(QMainWindow):
                     self.last_check_file.write_text(str(time.time()))
                 except Exception as e:
                     self.logger.log_error(
-                        "Update-Check Zeitstempel schreiben fehlgeschlagen",
+                        "Update-Check Zeitstempel schreiben "
+                        "fehlgeschlagen",
                         str(e),
                         e,
                     )
@@ -22407,9 +21379,15 @@ class AnyNasPy(QMainWindow):
     def _sigterm_handler(self, signum, frame):
         """Wird aufgerufen, wenn macOS die App beendet (z.B. beim Shutdown)."""
         try:
-            if hasattr(self, "scheduled_caffeinate_proc") and self.scheduled_caffeinate_proc:
+            if (
+                hasattr(self, "scheduled_caffeinate_proc")
+                and self.scheduled_caffeinate_proc
+            ):
                 self.scheduled_caffeinate_proc.terminate()
-            if hasattr(self, "scheduled_timer") and self.scheduled_timer.isActive():
+            if (
+                hasattr(self, "scheduled_timer")
+                and self.scheduled_timer.isActive()
+            ):
                 self.scheduled_timer.stop()
             if hasattr(self, "auto_timer") and self.auto_timer.isActive():
                 self.auto_timer.stop()
@@ -22418,16 +21396,18 @@ class AnyNasPy(QMainWindow):
         sys.exit(0)
 
     def closeEvent(self, event):
-        """Wird beim Schließen der App aufgerufen.
-
-        Wenn ein Countdown aktiv ist, wird der User gefragt, ob er
-        wirklich schließen will.
-        """
+        """Wird beim Schließen der App aufgerufen."""
         try:
-            if getattr(self, "scheduled_active", False) and self.scheduled_target_time:
+            if (
+                getattr(self, "scheduled_active", False)
+                and self.scheduled_target_time
+            ):
                 from datetime import datetime
+
                 remaining_seconds = int(
-                    (self.scheduled_target_time - datetime.now()).total_seconds()
+                    (
+                        self.scheduled_target_time - datetime.now()
+                    ).total_seconds()
                 )
                 duration_str = self._format_duration(remaining_seconds)
 
@@ -22437,27 +21417,39 @@ class AnyNasPy(QMainWindow):
                     "mac_only": tr("sched_target_mac"),
                     "coffee": tr("sched_target_coffee"),
                 }
-                target_name = target_names.get(self.scheduled_target_action, "?")
+                target_name = target_names.get(
+                    self.scheduled_target_action, "?"
+                )
                 end_time_str = self.scheduled_target_time.strftime(
                     "%d.%m.%Y %H:%M:%S"
                 )
 
                 msg = QMessageBox(self)
                 msg.setWindowTitle(tr("close_blocked_title"))
-                msg.setIcon(QMessageBox.Warning)
+                msg.setIcon(QMessageBox.Icon.Warning)
                 msg.setText(
                     tr("close_blocked_text").format(
                         target_name, duration_str, end_time_str
                     )
                 )
-                msg.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
-                msg.setDefaultButton(QMessageBox.No)
-                msg.button(QMessageBox.Yes).setText(tr("close_blocked_yes"))
-                msg.button(QMessageBox.No).setText(tr("close_blocked_no"))
+                msg.setStandardButtons(
+                    QMessageBox.StandardButton.Yes
+                    | QMessageBox.StandardButton.No
+                )
+                msg.setDefaultButton(QMessageBox.StandardButton.No)
+                msg.button(QMessageBox.StandardButton.Yes).setText(
+                    tr("close_blocked_yes")
+                )
+                msg.button(QMessageBox.StandardButton.No).setText(
+                    tr("close_blocked_no")
+                )
 
-                # Dialog-Breite auf maximal 90% der Bildschirmbreite begrenzen
                 try:
-                    screen_w = QApplication.primaryScreen().availableGeometry().width()
+                    screen_w = (
+                        QApplication.primaryScreen()
+                        .availableGeometry()
+                        .width()
+                    )
                     max_box_w = int(screen_w * 0.9)
                     max_btn_w = max(160, min(280, max_box_w // 2 - 30))
                 except Exception:
@@ -22469,20 +21461,21 @@ class AnyNasPy(QMainWindow):
                     btn.setMinimumWidth(max_btn_w)
                     btn.setMinimumHeight(38)
 
-                reply = msg.exec_()
-                if reply != QMessageBox.Yes:
+                reply = msg.exec()
+                if reply != QMessageBox.StandardButton.Yes:
                     event.ignore()
                     self.logger.log_action(tr("close_blocked_log_aborted"))
                     return
 
-                self.logger.log_action(tr("close_blocked_log_discarded"))
+                self.logger.log_action(
+                    tr("close_blocked_log_discarded")
+                )
                 self.scheduled_timer.stop()
                 self._stop_scheduled_caffeinate()
                 self.scheduled_active = False
 
             LANG.remove_listener(self.update_ui_language)
 
-            # ⭐ Laufende say-Prozesse killen
             try:
                 subprocess.run(
                     ["pkill", "-9", "say"],
@@ -22495,9 +21488,6 @@ class AnyNasPy(QMainWindow):
             except Exception:
                 pass
 
-            # ⭐ Hängende osascript-Prozesse SANFT beenden (kein -9!)
-            # kill -9 führt zu hängenden AppleEvents im Finder
-            # → macOS zeigt den "Verbindung fehlgeschlagen"-Dialog
             try:
                 subprocess.run(
                     ["pkill", "-TERM", "osascript"],
@@ -22510,14 +21500,20 @@ class AnyNasPy(QMainWindow):
             except Exception:
                 pass
 
-            if hasattr(self, "scheduled_timer") and self.scheduled_timer.isActive():
+            if (
+                hasattr(self, "scheduled_timer")
+                and self.scheduled_timer.isActive()
+            ):
                 self.scheduled_timer.stop()
             self._stop_scheduled_caffeinate()
 
             if hasattr(self, "auto_timer") and self.auto_timer.isActive():
                 self.auto_timer.stop()
 
-            if hasattr(self, "wait_thread") and self.wait_thread.is_alive():
+            if (
+                hasattr(self, "wait_thread")
+                and self.wait_thread.is_alive()
+            ):
                 self.wait_thread.join(timeout=1)
 
             self.logger.log("=== ANYNASPY BEENDET ===", "STOP")
@@ -22530,6 +21526,7 @@ class AnyNasPy(QMainWindow):
                 pass
             event.accept()
 
+
 # ======================
 # HAUPTFUNKTION
 # ======================
@@ -22539,7 +21536,6 @@ def main():
     """Hauptfunktion der Anwendung."""
     app = QApplication(sys.argv)
 
-    # App-Icon setzen - DIREKT aus dem aktuellen Verzeichnis
     script_dir = os.path.dirname(os.path.abspath(__file__))
     icon_path = os.path.join(script_dir, "AnyNasPy.png")
 
@@ -22550,8 +21546,11 @@ def main():
     app.setStyle("Fusion")
     window = AnyNasPy()
     window.show()
-    sys.exit(app.exec_())
+    # FIX: app.exec_() → app.exec()
+    sys.exit(app.exec())
 
 
 if __name__ == "__main__":
     main()
+
+

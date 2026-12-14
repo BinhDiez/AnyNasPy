@@ -879,21 +879,19 @@ Wenn du einen Fehler findest oder eine Idee für eine neue Funktion hast, erstel
 
 ⸻
 
-📄 Lizenz
+## Lizenz
 
-Dieses Projekt steht unter der MIT License.
+Dieses Projekt steht unter der **MIT-Lizenz** — siehe [LICENSE](LICENSE).
 
-Copyright © 2026 BinhDiez64.
+Es verwendet Drittanbieter-Bibliotheken, insbesondere **PySide6 / Qt 6**
+unter der **LGPLv3**. Vollständige Quellenangaben und Lizenzhinweise
+finden sich in [THIRD_PARTY.md](THIRD_PARTY.md).
 
-PyQt5
-
-Diese Anwendung verwendet PyQt5.
-
-PyQt5 steht unter der GNU General Public License (GPLv3).
-
-Weitere Informationen:
-
-https://www.gnu.org/licenses/gpl-3.0.html
+| Komponente | Lizenz |
+|------------|--------|
+| AnyNasPy (eigener Code) | MIT |
+| PySide6 / Qt 6 / shiboken6 | LGPLv3 |
+| Python | PSF-2.0 |
 
 ⸻
 

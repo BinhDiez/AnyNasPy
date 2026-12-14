@@ -1,0 +1,149 @@
+
+# ============================================================================
+#  AnyNasPy — Python-Abhängigkeiten
+# ============================================================================
+#
+#  Installation:
+#
+#      python3 -m pip install -r requirements.txt
+#
+#  oder in einer virtuellen Umgebung (empfohlen):
+#
+#      python3 -m venv .venv
+#      source .venv/bin/activate
+#      pip install -r requirements.txt
+#
+#  Getestet mit:
+#      Python  3.12.12
+#      macOS   27.2.1 (arm64, Apple Silicon)
+#
+#  Hinweis zur Architektur:
+#      PySide6 wird von PyPI als arch-spezifisches Wheel ausgeliefert
+#      (arm64 für Apple Silicon, x86_64 für Intel).
+#      Ein Universal-Binary (arm64 + x86_64) ist NICHT verfügbar.
+#      → Baue die App separat auf jedem Mac (siehe AnyNasPy.spec).
+#
+# ----------------------------------------------------------------------------
+#  Laufzeit-Abhängigkeit (wird in die .app eingebunden)
+# ----------------------------------------------------------------------------
+#
+#  PySide6  —  Qt 6-Bindings für Python (GUI-Framework)
+#  Enthält automatisch:
+#      • shiboken6  (Binding-Generator)
+#      • Qt 6.x     (C++-Bibliotheken)
+#
+#  Lizenz:  LGPLv3
+#  Quelle:  https://pypi.org/project/PySide6/
+#
+#  Mindestens 6.5 (für aktuelle Qt6-Enums), kompatibel bis <7.0.
+#
+PySide6>=6.5,<7.0
+
+
+# ----------------------------------------------------------------------------
+#  Build-Time-Abhängigkeiten (NICHT in der .app enthalten)
+# ----------------------------------------------------------------------------
+#
+#  Wer nur den Quellcode starten will (`python3 AnyNasPy.py`),
+#  braucht diese Pakete NICHT.
+#
+#  Wer eine .app bauen will (`pyinstaller AnyNasPy.spec`),
+#  braucht sie sehr wohl.
+#
+#  Falls du strikt nach Runtime/Build trennen willst, kannst du
+#  diesen Block in eine separate `requirements-build.txt` auslagern.
+#
+# ----------------------------------------------------------------------------
+#
+#  PyInstaller  —  Erzeugt aus dem Python-Skript eine macOS-.app
+#
+#  Lizenz:  GPLv2 + PyInstaller Exception
+#           (Exception erlaubt beliebige Lizenz für gefrorene Apps)
+#  Quelle:  https://pypi.org/project/pyinstaller/
+#
+PyInstaller>=6.0,<7.0
+
+#
+#  pyinstaller-hooks-contrib  —  Offizielle Hook-Sammlung (u. a. für PySide6)
+#
+#  Lizenz:  Apache-2.0
+#  Quelle:  https://pypi.org/project/pyinstaller-hooks-contrib/
+#
+pyinstaller-hooks-contrib>=2024.0
+
+
+# ============================================================================
+#  Getestete, exakte Versionen (Stand: 2026)
+# ============================================================================
+#  Für reproduzierbare Builds kannst du statt der Bereiche oben exakte
+#  Versionen eintragen (z. B. für CI/CD oder wissenschaftliche Arbeit).
+#
+#  Entferne dazu die `>=`-Zeilen oben und kommentiere diesen Block ein.
+#
+# PySide6==6.9.0
+# PyInstaller==6.15.0
+# pyinstaller-hooks-contrib==2026.5
+```
+
+---
+
+🎯 Warum diese Struktur?
+
+1. Kommentare im Kopf
+
+· Installationsbefehle direkt sichtbar — jeder weiß sofort, was zu tun ist
+· Getestete Versionen dokumentiert — Reproduzierbarkeit
+· Architektur-Hinweis — verhindert die Universal-Binary-Verwirrung
+
+2. Zwei getrennte Blöcke
+
+· Laufzeit (PySide6) — was jeder zum Starten braucht
+· Build-Time (PyInstaller + hooks) — was man nur zum Bauen braucht
+
+Kommentare erklären den Unterschied — wer nur den Quellcode starten will, kann den Build-Teil ignorieren.
+
+3. Version-Constraints mit <7.0-Obergrenze
+
+· PySide6>=6.5,<7.0 — verhindert, dass irgendwann Qt 7 einbricht
+· PyInstaller>=6.0,<7.0 — verhindert Breaking Changes
+· Kein == — erlaubt Patch-Updates (Sicherheit, Bugfixes)
+
+4. Auskommentierter Block für exakte Pins
+
+· Für den normalen Gebrauch: nicht nötig
+· Für CI/CD, reproduzierbare Builds, wissenschaftliche Arbeit: einkommentieren und genaue Versionen eintragen
+
+---
+
+🚀 Installation
+
+Auf Apple Silicon (M1/M2/M3/M4)
+
+```bash
+cd "/Users/macbinh/Documents/privat/AppleScript und Python Projekte/NAS/AnyNasPy"
+
+# Empfohlen: virtuelle Umgebung
+python3 -m venv .venv
+source .venv/bin/activate
+
+pip install -r requirements.txt
+
+# Starten
+python3 "AnyNasPy_0 3 Pyside 6.py"
+
+# Oder bauen
+pyinstaller AnyNasPy.spec --clean --noconfirm
+```
+
+Auf Intel-Mac (x86_64)
+
+```bash
+cd /pfad/zu/AnyNasPy
+
+python3 -m venv .venv
+source .venv/bin/activate
+
+pip install -r requirements.txt
+
+# Bauen (x86_64-App)
+pyinstaller AnyNasPy.spec --clean --noconfirm

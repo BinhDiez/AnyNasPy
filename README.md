@@ -915,21 +915,19 @@ Von Synology bis QNAP, TrueNAS, Unraid und weiteren Systemen – mit automatisch
 ---
 
 <details>
-<summary>🖥️ Download-Info</summary>
+<summary>🖥️ Download-Informationen</summary>
 
-### Download-Versiones
+Download-Versionen
 
-| Suffix | Betriebssystem |
-|--------|-----------------|
-| `_macOS_as` | Apple Silicon (M1–M4) |
-| `_macOS_intel` | Intel Macs |
+Suffix	Betriebssystem
+_macOS_arm64	Apple Silicon (M1–M4)
+_macOS_x86_64	Intel-Macs
 
-### Extract 7z-Archive
+7z-Archive entpacken
 
-| Betriebssystem | Empfohlene App |
-|---------------|----------------|
-| 🍎 macOS | **Keka** – <https://www.keka.io/> |
-
+Betriebssystem	Empfohlene App
+macOS	Keka – https://www.keka.io/
+Windows	7-Zip – https://www.7-zip.org/
 
 </details>
 

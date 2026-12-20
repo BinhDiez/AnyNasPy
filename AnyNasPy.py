@@ -15737,7 +15737,7 @@ class ProfileDialog(QDialog):
 class VersionManager:
     """Verwaltet die Versionsprüfung und Updates."""
 
-    CURRENT_VERSION = "2.4.0"
+    CURRENT_VERSION = "2.4.1"
     GITHUB_API_URL = (
         "https://api.github.com/repos/BinhDiez/"
         "AnyNasPy----Synology-NAS-Management-Tool/releases/latest"
@@ -15901,7 +15901,13 @@ class VersionManager:
 
 
 class InfoDialog(QDialog):
-    """Dialog mit Versionsinfo, Copyright, License, Impressum."""
+    """Dialog mit Versionsinfo, Copyright, License, Impressum.
+
+    Neu in v2.4.1:
+      - Button „📜 Lizenzen" öffnet den licenses/-Ordner im Finder
+      - Alle Original-Lizenztexte sind im Bundle unter
+        Contents/Resources/licenses/ verfügbar
+    """
 
     VERSION = VersionManager.CURRENT_VERSION
     YEAR = "2026"
@@ -15912,7 +15918,7 @@ class InfoDialog(QDialog):
         super().__init__(parent)
         LANG.add_listener(self.update_ui_language)
         self.setWindowTitle(tr("info_title"))
-        self.setFixedSize(500, 600)
+        self.setFixedSize(500, 620)
         self.setModal(True)
 
         self.setStyleSheet("""
@@ -15971,6 +15977,16 @@ class InfoDialog(QDialog):
             }
             QPushButton#btn_update:hover {
                 background-color: #388E3C;
+            }
+            QPushButton#btn_licenses {
+                background-color: #6A1B9A;
+                font-size: 13px;
+                padding: 8px 16px;
+                min-width: 120px;
+            }
+            QPushButton#btn_licenses:hover {
+                background-color: #8E24AA;
+                border: 1px solid #ffffff;
             }
             QScrollArea {
                 border: none;
@@ -16078,7 +16094,7 @@ class InfoDialog(QDialog):
         scroll_area.setWidget(scroll_widget)
         main_layout.addWidget(scroll_area)
 
-        # Buttons (Update prüfen + Schließen)
+        # Buttons (Update + Lizenzen + Schließen)
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
 
@@ -16086,6 +16102,16 @@ class InfoDialog(QDialog):
         self.update_btn.setObjectName("btn_update")
         self.update_btn.clicked.connect(self.check_for_updates)
         btn_layout.addWidget(self.update_btn)
+
+        # ⬇️  NEU: Lizenzen-Ordner öffnen
+        self.licenses_btn = QPushButton("📜 Lizenzen")
+        self.licenses_btn.setObjectName("btn_licenses")
+        self.licenses_btn.setToolTip(
+            "Öffnet den Lizenzen-Ordner im Finder\n"
+            "(enthält MIT, LGPLv3, PSF, PyInstaller, Apache, ...)"
+        )
+        self.licenses_btn.clicked.connect(self._open_licenses_folder)
+        btn_layout.addWidget(self.licenses_btn)
 
         close_btn = QPushButton(tr("btn_cancel"))
         close_btn.setObjectName("btn_close")
@@ -16097,13 +16123,102 @@ class InfoDialog(QDialog):
         parent_widget = self.parent()
         if parent_widget and isinstance(parent_widget, QWidget):
             self.move(
-                parent_widget.x() + (parent_widget.width() - self.width()) // 2,
+                parent_widget.x()
+                + (parent_widget.width() - self.width()) // 2,
                 parent_widget.y()
                 + (parent_widget.height() - self.height()) // 2,
             )
 
+    # ─────────────────────────────────────────────────────────────
+    # LIZENZ-ÖFFNEN-METHODEN
+    # ─────────────────────────────────────────────────────────────
+
+    def _get_licenses_folder(self):
+        """Findet den licenses/-Ordner — funktioniert im Bundle UND im Dev-Modus.
+
+        Sucht in dieser Reihenfolge:
+          1. Contents/Resources/licenses/    ← macOS-idiomatisch (bevorzugt)
+          2. Contents/Frameworks/licenses/   ← PyInstaller-Standard (Fallback)
+          3. sys._MEIPASS/licenses/          ← PyInstaller-interner Pfad
+          4. ./licenses/                     ← Entwicklungsmodus
+
+        Rückgabe:
+            Pfad (str) oder None wenn nichts gefunden wurde.
+        """
+        candidates = []
+
+        # ─── Gefrorene App (.app Bundle) ───
+        if getattr(sys, 'frozen', False):
+            # Contents/ ist 2 Ebenen über Contents/MacOS/AnyNasPy
+            bundle_contents = os.path.dirname(
+                os.path.dirname(sys.executable)
+            )
+
+            candidates.append(
+                os.path.join(bundle_contents, 'Resources', 'licenses')
+            )
+            candidates.append(
+                os.path.join(bundle_contents, 'Frameworks', 'licenses')
+            )
+
+            # PyInstaller 6: sys._MEIPASS = Contents/Frameworks/
+            meipass = getattr(sys, '_MEIPASS', None)
+            if meipass:
+                candidates.append(os.path.join(meipass, 'licenses'))
+
+        # ─── Entwicklungsmodus ───
+        else:
+            here = os.path.dirname(os.path.abspath(__file__))
+            candidates.append(os.path.join(here, 'licenses'))
+
+        for path in candidates:
+            if os.path.isdir(path):
+                return path
+
+        return None
+
+    def _open_licenses_folder(self):
+        """Öffnet den Lizenzen-Ordner im Finder."""
+        folder = self._get_licenses_folder()
+
+        if not folder:
+            QMessageBox.warning(
+                self,
+                "Lizenzen nicht gefunden",
+                "Der Lizenzen-Ordner konnte nicht gefunden werden.\n\n"
+                "Bei einer gebauten .app sollte er unter\n"
+                "  AnyNasPy.app/Contents/Resources/licenses/\n"
+                "liegen.\n\n"
+                "Im Entwicklungsmodus wird erwartet:\n"
+                "  <Projektordner>/licenses/\n\n"
+                "Tipp: Führe './build.sh' erneut aus, um die\n"
+                "Lizenzdateien zu erzeugen.",
+            )
+            return
+
+        QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
+
+    def _get_license_file_path(self, filename: str):
+        """Findet eine einzelne Lizenzdatei im licenses/-Ordner.
+
+        Rückgabe:
+            Voller Pfad (str) oder None wenn nicht gefunden.
+        """
+        folder = self._get_licenses_folder()
+        if not folder:
+            return None
+
+        path = os.path.join(folder, filename)
+        if os.path.exists(path):
+            return path
+        return None
+
+    # ─────────────────────────────────────────────────────────────
+    # LIZENZTEXTE (inline im Content-Bereich)
+    # ─────────────────────────────────────────────────────────────
+
     def _get_license_text(self):
-        """Gibt den Lizenztext zurück."""
+        """Gibt den MIT-Lizenztext zurück (inline im Info-Dialog)."""
         return textwrap.dedent("""\
             MIT License
 
@@ -16144,11 +16259,7 @@ class InfoDialog(QDialog):
         """)
 
     def _get_pyside6_license_text(self):
-        """
-        FIX: Lizenzhinweis auf PySide6 / LGPLv3 umgestellt (statt PyQt5 / GPLv3).
-        PySide6 ist unter der LGPLv3 lizenziert, was mit der MIT-Lizenz
-        kompatibel ist (dynamisches Linking, wie bei Python-Apps üblich).
-        """
+        """Lizenzhinweis auf PySide6 / LGPLv3 (inline)."""
         return textwrap.dedent("""\
             Diese Anwendung verwendet PySide6 (Qt for Python), das unter der
             GNU Lesser General Public License v3 (LGPLv3) lizenziert ist.
@@ -16159,12 +16270,17 @@ class InfoDialog(QDialog):
 
             Der vollständige Lizenztext kann unter
             https://www.gnu.org/licenses/lgpl-3.0.html eingesehen werden.
+
+            📜 Alle Original-Lizenztexte liegen im Bundle unter:
+               Contents/Resources/licenses/
         """)
+
+    # ─────────────────────────────────────────────────────────────
+    # CONTENT-AUFBAU
+    # ─────────────────────────────────────────────────────────────
 
     def _build_content(self):
         """Erstellt den Inhalt neu (wird bei Sprachwechsel aufgerufen)."""
-        # FIX: removeItem() ergänzen, damit auch Layout-Items (nicht nur
-        # Widgets) ordentlich entfernt werden.
         while self.content_layout.count():
             item = self.content_layout.takeAt(0)
             if item is not None:
@@ -16190,7 +16306,9 @@ class InfoDialog(QDialog):
                 "🔄 Umstellung auf PySide6 (LGPL, MIT-kompatibel)\n"
                 "🐍 Python 3.8+ mit modernen Qt6-Enums\n"
                 "🛠️ Diverse Bugfixes und Code-Bereinigungen\n"
-                "📜 Lizenz jetzt eindeutig MIT"
+                "📜 Lizenz jetzt eindeutig MIT\n"
+                "📦 Lizenzen vollständig im Bundle "
+                "(Contents/Resources/licenses/)"
             ),
             multi_line=True,
             title_color="#4CAF50",
@@ -16222,15 +16340,16 @@ class InfoDialog(QDialog):
         self.content_layout.addStretch()
 
     def _add_section(
-        self, layout, title_key, content, multi_line=False, title_color="#007AFF"
+        self, layout, title_key, content,
+        multi_line=False, title_color="#007AFF"
     ):
         """Fügt einen Abschnitt zum Layout hinzu."""
         title_label = QLabel(tr(title_key))
         title_label.setObjectName("section_title")
         if title_color:
             title_label.setStyleSheet(
-                f"font-weight: bold; font-size: 13px; color: {title_color}; "
-                "padding: 5px 0;"
+                f"font-weight: bold; font-size: 13px; "
+                f"color: {title_color}; padding: 5px 0;"
             )
         layout.addWidget(title_label)
 
@@ -16240,8 +16359,8 @@ class InfoDialog(QDialog):
             content_label.setWordWrap(True)
             content_label.setTextFormat(Qt.TextFormat.PlainText)
             content_label.setStyleSheet(
-                "font-size: 11px; color: #cccccc; padding: 2px 0; "
-                "line-height: 1.5;"
+                "font-size: 11px; color: #cccccc; "
+                "padding: 2px 0; line-height: 1.5;"
             )
             layout.addWidget(content_label)
         else:
@@ -16251,6 +16370,10 @@ class InfoDialog(QDialog):
                 "font-size: 12px; color: #cccccc; padding: 2px 0;"
             )
             layout.addWidget(content_label)
+
+    # ─────────────────────────────────────────────────────────────
+    # SPRACHE / UPDATE / CLOSE
+    # ─────────────────────────────────────────────────────────────
 
     def update_ui_language(self):
         """Aktualisiert die UI-Texte bei Sprachwechsel."""
@@ -16270,7 +16393,7 @@ class InfoDialog(QDialog):
             self.update_btn.setText("🔄 Update prüfen")
 
     def check_for_updates_background(self):
-        """Automatische Hintergrundprüfung (ohne Benachrichtigung bei keinem Update)."""
+        """Automatische Hintergrundprüfung."""
         try:
             VersionManager.check_for_updates(self, show_no_update=False)
         except Exception as e:
@@ -16280,7 +16403,6 @@ class InfoDialog(QDialog):
         """Listener entfernen."""
         LANG.remove_listener(self.update_ui_language)
         super().closeEvent(event)
-
 
 # =====================================================
 # ZEITGESTEUERTES HERUNTERFAHREN - DIALOG

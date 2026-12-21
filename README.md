@@ -646,6 +646,14 @@ Zentrale Komponenten
 
 🔄 Versionsverlauf
 
+Version 2.4.1
+* Lizenzen anzeigen Button im Infodialog
+
+
+Version 2.4.0 
+* PyQt5 --> PySide6
+
+
 <details>
 <summary><strong>AnyNasPy 2.3.0 – Universelle NAS-Unterstützung</strong></summary>
 

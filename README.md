@@ -903,14 +903,121 @@ finden sich in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ⸻
 
-🙏 Danksagung
 
-Vielen Dank an:
+<details>
+<summary>🙏 Danksagung</summary>
 
-* Synology für die hervorragende NAS-Hardware und DSM
-* PyQt für die Qt-Bindings
-* die macOS-Community für hilfreiche Informationen zur Systemintegration
-* die Entwickler der verschiedenen NAS-Plattformen und Open-Source-Projekte
+## 🙏 Danksagungen
+
+AnyNasPy wäre nicht möglich ohne die großartige Arbeit vieler Menschen und
+Projekte. Ein herzliches Dankeschön an alle, die — bewusst oder unbewusst —
+dazu beigetragen haben.
+
+### 🧩 Open-Source-Projekte
+
+Ohne diese Projekte gäbe es AnyNasPy nicht:
+
+- **Qt / PySide6** — Die Qt-Bibliotheken bilden das Rückgrat der gesamten
+  Oberfläche. Besonderer Dank an **The Qt Company** und die
+  **Qt for Python**-Community, die PySide6 unter LGPLv3 verfügbar machen
+  und damit eine MIT-kompatible Lizenzierung ermöglichen.
+- **PyInstaller** — Macht aus einem Python-Skript eine echte macOS-App.
+  Danke an das PyInstaller-Team für jahrelange Arbeit an diesem
+  unverzichtbaren Werkzeug — und für die *PyInstaller Exception*, die
+  die MIT-Lizenzierung gefrorener Anwendungen überhaupt erst möglich macht.
+- **Python** — Die Sprache, in der AnyNasPy geschrieben ist. Danke an
+  **Guido van Rossum**, die **Python Software Foundation** und die
+  gesamte Python-Community.
+- **pyinstaller-hooks-contrib** — Die Hooks, ohne die PySide6-Projekte
+  nicht reibungslos bauen würden.
+
+### 🌐 NAS-Communities
+
+Die hersteller-spezifischen Befehle in AnyNasPy sind **kollektives Wissen**:
+
+- **Synology-Community** — Foren, Wikis und Blog-Beiträge, die
+  dokumentieren, wie man DSM-Systeme per SSH steuert, herunterfährt und
+  Volumes verwaltet. Ohne diese Schwarmintelligenz wäre die
+  Auto-Erkennung nicht möglich gewesen.
+- **QNAP-, TrueNAS-, Unraid-Community** — Jede dieser Communities hat in
+  unzähligen Beiträgen dokumentiert, wie ihre Systeme herunterzufahren
+  sind. Die Shutdown-Befehlsketten in AnyNasPy basieren auf diesem
+  kollektiven Wissen.
+- **OpenMediaVault, Asustor, Thecus, Buffalo, Western Digital** — Für
+  Informationen zu Volume-Pfaden und Systembefehlen, die sonst nirgends
+  dokumentiert wären.
+
+### 🍎 macOS-Entwickler-Community
+
+- **Apple Developer Documentation** — Für die umfassende Dokumentation
+  zu AppleScript, `diskutil`, `osascript`, `say`, `caffeinate` und
+  anderen macOS-Werkzeugen.
+- **Stack Overflow** — Für unzählige Fragen und Antworten zu
+  AppleScript-Fallstricken, `security`-Keychain-Zugriff, SMB-Mounts
+  und den Tücken von `mount volume`.
+- **macOS-Scripting-Community** — Blog-Beiträge und Foren-Antworten, die
+  geholfen haben, die Eigenheiten von `osascript` und dem Finder zu
+  verstehen.
+
+### 🎨 Design & Oberfläche
+
+- **Die dunkle-Theme-Community** — Das UI-Design orientiert sich an
+  modernen dunklen Oberflächen. Danke an alle Designer:innen, die
+  öffentlich Farbpaletten, Layouts und Kontraste teilen.
+- **Unicode-Emoji-Konsortium** — Die Emojis sind essenzieller Bestandteil
+  der intuitiven Benutzerführung.
+
+### 🌍 Übersetzungs-Community
+
+AnyNasPy unterstützt **17 Sprachen**. Jede einzelne davon wurde sorgfältig
+gepflegt. Danke an alle, die durch Korrekturen, Vorschläge oder eigene
+Übersetzungen dazu beigetragen haben.
+
+### 🧪 Beta-Tester und Feedback-Geber
+
+Falls du zu den ersten Nutzern gehörst, die AnyNasPy getestet und Feedback
+gegeben haben: **Danke!** Jeder Bug-Report, jede Rückmeldung zu
+Fehlermeldungen, Übersetzungen oder Bedienung hat die App besser gemacht.
+
+### 🤖 KI-Assistenz
+
+Die Migration von **PyQt5 (GPL)** zu **PySide6 (LGPL, MIT-kompatibel)**
+sowie diverse Refactorings wurden mit Unterstützung von
+KI-Assistenten durchgeführt. 
+Die Übersetzung der Wörterbücher in 17 Sprachen wurde vollständig von einer KI übernommen.
+
+*Offenheit über den Entstehungskontext ist uns wichtig — KI-Assistenz
+ist ein Werkzeug wie jeder Compiler, und sie hilft, qualitativ bessere
+Software schneller zu entwickeln.*
+
+### 👨‍👩‍👧 Persönlich
+
+- **Meine Frau** — Für Geduld und Unterstützung, wenn mal wieder
+  stundenlang am Schreibtisch gesessen wurde.
+
+
+---
+
+## 💝 Wie du helfen kannst
+
+AnyNasPy ist ein Hobby-Projekt, das davon lebt, dass Menschen es nutzen
+und verbessern. Wenn du danken möchtest, gibt es viele Wege — und jeder
+davon hilft wirklich:
+
+| Weg | Wirkung |
+|-----|---------|
+| ⭐ **Stern auf GitHub** | Motivation — mehr als du denkst |
+| 🐛 **Fehler melden** (Issue) | Jede Meldung macht die App besser |
+| 💡 **Feature vorschlagen** | Auch wenn nicht jedes umgesetzt werden kann |
+| 🌍 **Übersetzungen verbessern** | 17 Sprachen brauchen ständige Pflege |
+| 📝 **Projekt teilen** | In Foren, Blogs oder an Freunde |
+| 🤝 **Pull Request** | Code, Doku — oder einfach Tippfehler-Korrekturen |
+
+**Danke, dass du AnyNasPy benutzt. 🙏**
+
+
+</details>
+
 
 ⸻
 
